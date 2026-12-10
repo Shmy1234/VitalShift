@@ -1,0 +1,427 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VitalShift results</title>
+<style>
+:root {
+  --bg: #0b0f14; --surface: #111821; --surface-2: #17202b; --border: #253141;
+  --text: #e6edf3; --muted: #9aa7b4; --accent: #2dd4bf; --accent-ink: #04201c;
+  --standard: #f2a541; --danger: #f87171; --grid: #1f2a37;
+  --mono: ui-monospace, "SFMono-Regular", "Cascadia Code", Consolas, monospace;
+  --sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  color-scheme: dark;
+}
+:root[data-theme="light"] {
+  --bg: #f6f8fa; --surface: #ffffff; --surface-2: #eef2f6; --border: #d3dbe4;
+  --text: #0f1720; --muted: #4d5b69; --accent: #0f766e; --accent-ink: #ffffff;
+  --standard: #b45309; --danger: #b91c1c; --grid: #e3e9ef;
+  color-scheme: light;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.5 var(--sans); }
+.wrap { max-width: 1180px; margin: 0 auto; padding: 24px 16px 48px; }
+header { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; justify-content: space-between; }
+.brand { display: flex; gap: 12px; align-items: center; }
+.brand h1 { font-size: 20px; margin: 0; letter-spacing: .2px; }
+.brand p { margin: 0; color: var(--muted); }
+.badge { font: 600 11px/1 var(--mono); letter-spacing: .6px; text-transform: uppercase; padding: 6px 8px; border: 1px solid var(--accent); color: var(--accent); border-radius: 4px; }
+button, .seg button { font: inherit; color: var(--text); background: var(--surface-2); border: 1px solid var(--border); border-radius: 6px; padding: 6px 10px; min-height: 32px; cursor: pointer; }
+button:hover { border-color: var(--muted); }
+button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.seg { display: inline-flex; gap: 4px; flex-wrap: wrap; }
+.seg button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 600; }
+section { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 16px; margin-top: 16px; }
+section h2 { font-size: 15px; margin: 0 0 4px; }
+.cap { color: var(--muted); margin: 0 0 12px; font-size: 13px; }
+.toolbar { display: flex; gap: 16px; flex-wrap: wrap; align-items: center; margin-top: 20px; }
+.toolbar label { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .5px; margin-right: 6px; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+.tile { background: var(--surface-2); border: 1px solid var(--border); border-radius: 8px; padding: 12px; }
+.tile .k { color: var(--muted); font-size: 12px; }
+.tile .v { font: 600 22px/1.3 var(--mono); font-variant-numeric: tabular-nums; }
+.tile .ci { color: var(--muted); font: 12px var(--mono); }
+.grid3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 12px; }
+.panel h3 { font-size: 13px; margin: 0 0 4px; font-weight: 600; }
+svg { display: block; width: 100%; height: auto; }
+svg text { fill: var(--muted); font: 10px var(--mono); }
+.legend { display: flex; gap: 16px; flex-wrap: wrap; font-size: 12px; color: var(--muted); margin-bottom: 8px; }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
+th, td { border: 1px solid var(--border); padding: 8px; text-align: left; }
+th { color: var(--muted); font-weight: 600; font-size: 12px; }
+td { font-family: var(--mono); font-size: 12px; }
+td .row { display: flex; justify-content: space-between; gap: 8px; }
+td.diag { outline: 2px dashed var(--muted); outline-offset: -4px; }
+.mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+.explorer { display: grid; grid-template-columns: minmax(240px, 300px) 1fr; gap: 16px; }
+@media (max-width: 760px) { .explorer { grid-template-columns: 1fr; } }
+.slider { margin: 10px 0; }
+.slider label { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); }
+input[type=range] { width: 100%; accent-color: var(--accent); min-height: 24px; }
+.error { border-color: var(--danger); color: var(--danger); }
+footer { color: var(--muted); font-size: 12px; margin-top: 24px; }
+footer code { font-family: var(--mono); }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+@media (prefers-reduced-motion: no-preference) { button { transition: border-color .12s; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div class="brand">
+    <svg width="40" height="40" viewBox="0 0 40 40" aria-hidden="true" style="width:40px">
+      <rect x="1" y="1" width="38" height="38" rx="9" fill="none" stroke="var(--accent)" stroke-width="2"/>
+      <path d="M7 22h6l3-9 5 16 3-10 2 3h7" fill="none" stroke="var(--accent)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+    </svg>
+    <div>
+      <h1>VitalShift</h1>
+      <p>Does an early-warning model learn physiology, or the hospital's measurement habits?</p>
+    </div>
+  </div>
+  <div class="seg">
+    <span class="badge" title="Every number on this page comes from synthetic patients">Simulated &middot; synthetic data &middot; not clinical</span>
+    <button id="theme" type="button" aria-label="Toggle light and dark theme">Light</button>
+  </div>
+</header>
+<noscript><section class="error">This dashboard needs JavaScript to draw its charts. The raw numbers are in study.json next to this page.</section></noscript>
+<div id="app"></div>
+<footer id="foot"></footer>
+</div>
+<script id="study" type="application/json">__STUDY_JSON__</script>
+<script>
+(() => {
+const NS = "http://www.w3.org/2000/svg";
+const SITE_LABEL = { escalation: "Site A: escalation", routine_dense: "Site B: routine dense", routine_sparse: "Site C: routine sparse" };
+const SHORT = { escalation: "A escalation", routine_dense: "B routine dense", routine_sparse: "C routine sparse" };
+const METHOD_LABEL = { standard: "Standard training", randomized: "Policy-randomized training" };
+const SIGNALS = ["signal 1", "signal 2", "signal 3"];
+const app = document.getElementById("app");
+const state = { train: "escalation", metric: "auroc", policy: null, preset: "escalation", draw: 1 };
+let study;
+
+function h(tag, attrs, ...kids) {
+  const node = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) {
+    if (k === "on") for (const [e, f] of Object.entries(v)) node.addEventListener(e, f);
+    else if (v !== false && v !== null && v !== undefined) node.setAttribute(k, v);
+  }
+  for (const kid of kids.flat()) if (kid !== null && kid !== undefined) node.append(kid instanceof Node ? kid : document.createTextNode(kid));
+  return node;
+}
+function s(tag, attrs, ...kids) {
+  const node = document.createElementNS(NS, tag);
+  for (const [k, v] of Object.entries(attrs || {})) if (v !== null && v !== undefined) node.setAttribute(k, v);
+  for (const kid of kids.flat()) if (kid !== null && kid !== undefined) node.append(kid instanceof Node ? kid : document.createTextNode(kid));
+  return node;
+}
+const f3 = (v) => (v === null || v === undefined ? "n/a" : v.toFixed(3));
+const sgn = (v) => (v > 0 ? "+" : "") + v.toFixed(3);
+const ci = (i) => `95% CI ${f3(i.low)} to ${f3(i.high)}`;
+const cell = (train, method, test) => study.cells.find((c) => c.train === train && c.method === method && c.test === test);
+const sites = () => Object.keys(study.explorer.sites);
+const color = (m) => (m === "randomized" ? "var(--accent)" : "var(--standard)");
+const dash = (m) => (m === "randomized" ? null : "5 4");
+
+function seg(name, options, current, onPick) {
+  return h("div", { class: "seg", role: "group", "aria-label": name },
+    options.map(([value, label]) => h("button", { type: "button", "aria-pressed": String(value === current), on: { click: () => onPick(value) } }, label)));
+}
+
+function legend() {
+  return h("div", { class: "legend" }, study.methods.map((m) => {
+    const sw = s("svg", { width: 28, height: 10, viewBox: "0 0 28 10", style: "width:28px" },
+      s("line", { x1: 0, y1: 5, x2: 28, y2: 5, stroke: color(m), "stroke-width": 2.5, "stroke-dasharray": dash(m) }),
+      m === "randomized" ? s("circle", { cx: 14, cy: 5, r: 3, fill: color(m) }) : s("rect", { x: 11, y: 2, width: 6, height: 6, fill: color(m) }));
+    return h("span", {}, sw, METHOD_LABEL[m]);
+  }));
+}
+
+function axes(w, ht, pad, xLabel, yLabel, ticks, max) {
+  const g = s("g", {});
+  for (const t of ticks) {
+    const x = pad.l + t * (w - pad.l - pad.r);
+    const y = ht - pad.b - t * (ht - pad.t - pad.b);
+    g.append(s("line", { x1: x, y1: pad.t, x2: x, y2: ht - pad.b, stroke: "var(--grid)" }));
+    g.append(s("line", { x1: pad.l, y1: y, x2: w - pad.r, y2: y, stroke: "var(--grid)" }));
+    g.append(s("text", { x, y: ht - pad.b + 13, "text-anchor": "middle" }, (t * max).toFixed(2)));
+    g.append(s("text", { x: pad.l - 5, y: y + 3, "text-anchor": "end" }, (t * max).toFixed(2)));
+  }
+  g.append(s("text", { x: (pad.l + w - pad.r) / 2, y: ht - 4, "text-anchor": "middle" }, xLabel));
+  g.append(s("text", { x: 10, y: (pad.t + ht - pad.b) / 2, "text-anchor": "middle", transform: `rotate(-90 10 ${(pad.t + ht - pad.b) / 2})` }, yLabel));
+  return g;
+}
+
+function unitPlot(label, xLabel, yLabel, draw, max = 1) {
+  const w = 300, ht = 260, pad = { l: 48, r: 12, t: 10, b: 36 };
+  const X = (v) => pad.l + (v / max) * (w - pad.l - pad.r);
+  const Y = (v) => ht - pad.b - (v / max) * (ht - pad.t - pad.b);
+  const svg = s("svg", { viewBox: `0 0 ${w} ${ht}`, role: "img", "aria-label": label },
+    axes(w, ht, pad, xLabel, yLabel, [0, 0.2, 0.4, 0.6, 0.8, 1], max),
+    s("line", { x1: X(0), y1: Y(0), x2: X(max), y2: Y(max), stroke: "var(--muted)", "stroke-dasharray": "2 3" }));
+  draw(svg, X, Y);
+  return svg;
+}
+
+function tiles() {
+  const std = study.shift.find((r) => r.train === state.train && r.method === "standard");
+  const rnd = study.shift.find((r) => r.train === state.train && r.method === "randomized");
+  const mit = study.mitigation.find((r) => r.train === state.train);
+  const home = cell(state.train, "standard", state.train).auroc;
+  const tile = (k, i, note) => h("div", { class: "tile" }, h("div", { class: "k" }, k), h("div", { class: "v" }, sgn(i.mean)), h("div", { class: "ci" }, ci(i)), note ? h("div", { class: "ci" }, note) : null);
+  return h("section", { "aria-labelledby": "t-head" },
+    h("h2", { id: "t-head" }, `Trained at ${SITE_LABEL[state.train]}: what happens at the other two sites`),
+    h("p", { class: "cap" }, `Simulated. Mean over ${study.seeds.length} seeds with bootstrap 95% intervals. In-site held-out AUROC (standard): ${f3(home.mean)}. Drop = in-site minus other-site AUROC, averaged over the two other sites. Positive is worse.`),
+    h("div", { class: "tiles" },
+      tile("AUROC drop, standard training", std.auroc_drop),
+      tile("AUROC drop, policy-randomized", rnd.auroc_drop),
+      tile("AUROC drop removed by randomization", mit.auroc_drop_reduction, "paired per seed; positive helps"),
+      tile("ECE rise removed by randomization", mit.ece_rise_reduction, "calibration error, paired per seed")));
+}
+
+function matrix() {
+  const all = sites();
+  const isA = state.metric === "auroc";
+  const shade = (v) => {
+    const t = isA ? Math.min(1, Math.max(0, (v - 0.5) / 0.25)) : Math.min(1, v / 0.12);
+    return `color-mix(in srgb, ${isA ? "var(--accent)" : "var(--standard)"} ${Math.round(t * 30)}%, transparent)`;
+  };
+  const rows = all.map((train) => h("tr", {}, h("th", { scope: "row" }, SHORT[train]), all.map((test) => {
+    const parts = study.methods.map((m) => {
+      const c = cell(train, m, test)[state.metric];
+      return h("div", { class: "row", title: `${METHOD_LABEL[m]}: ${ci(c)}` }, h("span", {}, m === "standard" ? "std" : "rand"), h("span", {}, f3(c.mean)));
+    });
+    const mean = cell(train, "standard", test)[state.metric].mean;
+    return h("td", { class: train === test ? "diag" : null, style: `background:${shade(mean)}` }, parts);
+  })));
+  return h("section", { "aria-labelledby": "m-head" },
+    h("h2", { id: "m-head" }, "Cross-site matrix: train at one site, test at every site"),
+    h("p", { class: "cap" }, `Simulated ${isA ? "AUROC (higher is better)" : "expected calibration error, 10 equal-width bins (lower is better)"}. Dashed diagonal: held-out patients of the training site. Off-diagonal: fresh patients observed under the other site's policy. Shading follows standard training. Hover a value for its interval.`),
+    h("div", { class: "toolbar", style: "margin:0 0 12px" }, h("label", {}, "Metric"), seg("Metric", [["auroc", "AUROC"], ["ece", "ECE"]], state.metric, (v) => { state.metric = v; render(); })),
+    h("div", { style: "overflow-x:auto" }, h("table", {}, h("caption", { class: "sr" }, "Train site by test site"),
+      h("thead", {}, h("tr", {}, h("th", { scope: "col" }, "train \\ test"), all.map((t) => h("th", { scope: "col" }, SHORT[t])))),
+      h("tbody", {}, rows))));
+}
+
+function rocPanels() {
+  return h("section", { "aria-labelledby": "r-head" },
+    h("h2", { id: "r-head" }, `ROC curves, trained at ${SITE_LABEL[state.train]}`),
+    h("p", { class: "cap" }, `Simulated. True positive rate averaged over ${study.seeds.length} seeds on a fixed false-positive grid; dotted line is chance.`),
+    legend(),
+    h("div", { class: "grid3" }, sites().map((test) => h("div", { class: "panel" },
+      h("h3", {}, `Tested at ${SHORT[test]}${test === state.train ? " (held-out, in-site)" : ""}`),
+      unitPlot(`ROC curves tested at ${SHORT[test]}`, "false positive rate", "true positive rate", (svg, X, Y) => {
+        for (const m of study.methods) {
+          const c = cell(state.train, m, test);
+          const pts = study.roc_grid.map((x, i) => `${X(x)},${Y(c.roc_tpr[i])}`).join(" ");
+          svg.append(s("polyline", { points: pts, fill: "none", stroke: color(m), "stroke-width": 2, "stroke-dasharray": dash(m) }));
+          svg.append(s("text", { x: X(0.98), y: Y(m === "randomized" ? 0.12 : 0.04), "text-anchor": "end", style: `fill:${color(m)}` }, `${m === "standard" ? "std" : "rand"} AUROC ${f3(c.auroc.mean)}`));
+        }
+      })))));
+}
+
+const MIN_BIN = 30;
+function calibrationPanels() {
+  const shown = (c) => c.calibration.filter((b) => b.count >= MIN_BIN);
+  const peak = Math.max(...sites().flatMap((t) => study.methods.flatMap((m) => shown(cell(state.train, m, t)).flatMap((b) => [b.mean_prediction, b.observed_rate]))));
+  const max = Math.min(1, Math.ceil(peak * 10) / 10 + 0.1);
+  return h("section", { "aria-labelledby": "c-head" },
+    h("h2", { id: "c-head" }, `Calibration, trained at ${SITE_LABEL[state.train]}`),
+    h("p", { class: "cap" }, "Simulated reliability diagrams pooled over seeds. Each point is a probability bin with at least 30 pooled predictions; point area follows the number of predictions. Points below the diagonal mean the model over-predicts risk."),
+    legend(),
+    h("div", { class: "grid3" }, sites().map((test) => h("div", { class: "panel" },
+      h("h3", {}, `Tested at ${SHORT[test]}`),
+      unitPlot(`Reliability diagram tested at ${SHORT[test]}`, "mean predicted risk", "observed event rate", (svg, X, Y) => {
+        for (const m of study.methods) {
+          const c = cell(state.train, m, test);
+          const bins = shown(c);
+          const total = bins.reduce((a, b) => a + b.count, 0);
+          svg.append(s("polyline", { points: bins.map((b) => `${X(b.mean_prediction)},${Y(b.observed_rate)}`).join(" "), fill: "none", stroke: color(m), "stroke-width": 1.5, "stroke-dasharray": dash(m) }));
+          for (const b of bins) {
+            const r = 2 + 9 * Math.sqrt(b.count / total);
+            const attrs = { fill: color(m), "fill-opacity": 0.75 };
+            const tip = s("title", {}, `${METHOD_LABEL[m]}: predicted ${f3(b.mean_prediction)}, observed ${f3(b.observed_rate)}, n=${b.count}`);
+            svg.append(m === "randomized" ? s("circle", { cx: X(b.mean_prediction), cy: Y(b.observed_rate), r, ...attrs }, tip) : s("rect", { x: X(b.mean_prediction) - r, y: Y(b.observed_rate) - r, width: 2 * r, height: 2 * r, ...attrs }, tip));
+          }
+          svg.append(s("text", { x: X(max * 0.98), y: Y(max * (m === "randomized" ? 0.12 : 0.04)), "text-anchor": "end", style: `fill:${color(m)}` }, `${m === "standard" ? "std" : "rand"} ECE ${f3(c.ece.mean)}`));
+        }
+      }, max)))));
+}
+
+function intervalPlot(key, title) {
+  const rows = study.shift;
+  const vals = rows.flatMap((r) => [r[key].low, r[key].high]).concat([0]);
+  const lo = Math.min(...vals), hi = Math.max(...vals), span = hi - lo || 1;
+  const w = 460, rowH = 22, pad = { l: 150, r: 16, t: 8, b: 30 }, ht = pad.t + rows.length * rowH + pad.b;
+  const X = (v) => pad.l + ((v - lo) / span) * (w - pad.l - pad.r);
+  const svg = s("svg", { viewBox: `0 0 ${w} ${ht}`, role: "img", "aria-label": title });
+  svg.append(s("line", { x1: X(0), y1: pad.t, x2: X(0), y2: ht - pad.b, stroke: "var(--muted)", "stroke-dasharray": "2 3" }));
+  rows.forEach((r, i) => {
+    const y = pad.t + i * rowH + rowH / 2;
+    const m = r.method;
+    if (r.train === state.train) svg.append(s("rect", { x: 0, y: y - rowH / 2, width: w, height: rowH, fill: "var(--surface-2)" }));
+    svg.append(s("text", { x: pad.l - 8, y: y + 3, "text-anchor": "end" }, `${SHORT[r.train].split(" ")[0]} ${m === "standard" ? "standard" : "randomized"}`));
+    svg.append(s("line", { x1: X(r[key].low), y1: y, x2: X(r[key].high), y2: y, stroke: color(m), "stroke-width": 2, "stroke-dasharray": dash(m) }));
+    const tip = s("title", {}, `${SITE_LABEL[r.train]}, ${METHOD_LABEL[m]}: ${sgn(r[key].mean)} (${ci(r[key])})`);
+    svg.append(m === "randomized" ? s("circle", { cx: X(r[key].mean), cy: y, r: 4, fill: color(m) }, tip) : s("rect", { x: X(r[key].mean) - 4, y: y - 4, width: 8, height: 8, fill: color(m) }, tip));
+  });
+  for (const t of [lo, 0, hi]) svg.append(s("text", { x: X(t), y: ht - 12, "text-anchor": "middle" }, t.toFixed(2)));
+  return h("div", { class: "panel" }, h("h3", {}, title), svg);
+}
+
+function shiftSummary() {
+  return h("section", { "aria-labelledby": "s-head" },
+    h("h2", { id: "s-head" }, "Shift summary for every training site"),
+    h("p", { class: "cap" }, "Simulated mean and bootstrap 95% interval over seeds. Right of the dotted zero line means performance or calibration got worse away from the training site. The highlighted rows are the selected training site."),
+    legend(),
+    h("div", { class: "grid3" }, intervalPlot("auroc_drop", "AUROC drop at other sites"), intervalPlot("ece_rise", "ECE rise at other sites")));
+}
+
+function mulberry(seed) {
+  return () => {
+    seed |= 0; seed = (seed + 0x6d2b79f5) | 0;
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+const prob = (rate, inf, latent) => 1 / (1 + Math.exp(-(Math.log(rate / (1 - rate)) + inf * latent)));
+
+function sliders() {
+  const p = state.policy;
+  const [rlo, rhi] = study.explorer.rate_range;
+  const [ilo, ihi] = study.explorer.informativeness_range;
+  const slider = (id, label, value, min, max, onInput) => h("div", { class: "slider" },
+    h("label", { for: id }, h("span", {}, label), h("span", { class: "mono" }, value.toFixed(2))),
+    h("input", { id, type: "range", min, max, step: 0.01, value, on: { input: (e) => { onInput(Number(e.target.value)); state.preset = "custom"; renderExplorer(); } } }));
+  return h("div", {},
+    h("div", { class: "seg", role: "group", "aria-label": "Policy preset", style: "margin-bottom:8px" },
+      sites().map((name) => h("button", { type: "button", "aria-pressed": String(state.preset === name), on: { click: () => { setPreset(name); renderExplorer(); } } }, SHORT[name]))),
+    h("button", { type: "button", on: { click: () => { const r = mulberry(Date.now() & 0xffff); state.policy = { base_rates: [0, 1, 2].map(() => rlo + r() * (rhi - rlo)), informativeness: ilo + r() * (ihi - ilo) }; state.preset = "custom"; renderExplorer(); } } }, "Draw a randomized-training policy"),
+    p.base_rates.map((v, i) => slider(`rate${i}`, `Base rate, ${SIGNALS[i]} (per hour)`, v, rlo, rhi, (x) => { p.base_rates[i] = x; })),
+    slider("inf", "Informativeness (sicker means measured more)", p.informativeness, ilo, ihi, (x) => { p.informativeness = x; }),
+    h("p", { class: "cap" }, `Randomized training draws base rates in [${rlo}, ${rhi}] and informativeness in [${ilo}, ${ihi}] for every copy of the training patients.`));
+}
+
+function rateCurves() {
+  const p = state.policy;
+  const w = 420, ht = 200, pad = { l: 40, r: 10, t: 10, b: 32 };
+  const lo = -2, hi = 3;
+  const X = (v) => pad.l + ((v - lo) / (hi - lo)) * (w - pad.l - pad.r);
+  const Y = (v) => ht - pad.b - v * (ht - pad.t - pad.b);
+  const svg = s("svg", { viewBox: `0 0 ${w} ${ht}`, role: "img", "aria-label": "Measurement probability by latent severity" });
+  for (const t of [0, 0.5, 1]) { svg.append(s("line", { x1: pad.l, y1: Y(t), x2: w - pad.r, y2: Y(t), stroke: "var(--grid)" })); svg.append(s("text", { x: pad.l - 5, y: Y(t) + 3, "text-anchor": "end" }, t.toFixed(1))); }
+  for (const t of [-2, -1, 0, 1, 2, 3]) svg.append(s("text", { x: X(t), y: ht - pad.b + 13, "text-anchor": "middle" }, t));
+  svg.append(s("text", { x: (pad.l + w) / 2, y: ht - 3, "text-anchor": "middle" }, "latent severity (hidden)"));
+  svg.append(s("text", { x: 11, y: ht / 2, "text-anchor": "middle", transform: `rotate(-90 11 ${ht / 2})` }, "P(measured)"));
+  const widths = [2.5, 1.8, 1.2], dashes = [null, "6 3", "2 3"];
+  p.base_rates.forEach((rate, i) => {
+    const pts = [];
+    for (let v = lo; v <= hi + 1e-9; v += 0.1) pts.push(`${X(v)},${Y(prob(rate, p.informativeness, v))}`);
+    svg.append(s("polyline", { points: pts.join(" "), fill: "none", stroke: "var(--accent)", "stroke-width": widths[i], "stroke-dasharray": dashes[i] }, s("title", {}, SIGNALS[i])));
+    svg.append(s("text", { x: X(hi) - 2, y: Y(prob(rate, p.informativeness, hi)) + (i - 1) * 10 + 3, "text-anchor": "end" }, SIGNALS[i]));
+  });
+  return svg;
+}
+
+function timelines() {
+  const p = state.policy;
+  const patients = study.explorer.patients;
+  const steps = patients[0].latent.length;
+  const w = 640, rowH = 54, pad = { l: 64, r: 8, t: 6, b: 24 }, ht = pad.t + patients.length * rowH + pad.b;
+  const X = (t) => pad.l + (t / (steps - 1)) * (w - pad.l - pad.r);
+  const rand = mulberry(state.draw * 7919);
+  const svg = s("svg", { viewBox: `0 0 ${w} ${ht}`, role: "img", "aria-label": "Example patients: hidden severity and when each signal is measured" });
+  let near = 0, nearHours = 0, far = 0, farHours = 0;
+  patients.forEach((pt, row) => {
+    const top = pad.t + row * rowH;
+    const Y = (v) => top + 26 - ((Math.max(-2, Math.min(3, v)) + 2) / 5) * 24;
+    svg.append(s("text", { x: 4, y: top + 16 }, `patient ${row + 1}`));
+    svg.append(s("text", { x: 4, y: top + 28 }, pt.onset === null ? "no event" : `onset h${pt.onset}`));
+    svg.append(s("polyline", { points: pt.latent.map((v, t) => `${X(t)},${Y(v)}`).join(" "), fill: "none", stroke: "var(--muted)", "stroke-width": 1.2 }));
+    if (pt.onset !== null) svg.append(s("line", { x1: X(pt.onset), y1: top + 2, x2: X(pt.onset), y2: top + rowH - 6, stroke: "var(--danger)", "stroke-width": 1.5 }, s("title", {}, "deterioration onset")));
+    for (let t = 0; t < steps; t++) {
+      const pre = pt.onset !== null && t >= pt.onset - 6 && t < pt.onset;
+      for (let k = 0; k < 3; k++) {
+        const u = rand();
+        const hit = u < prob(p.base_rates[k], p.informativeness, pt.latent[t]);
+        if (pre) { nearHours++; if (hit) near++; } else { farHours++; if (hit) far++; }
+        if (hit) svg.append(s("rect", { x: X(t) - 1.5, y: top + 31 + k * 6, width: 3, height: 4, fill: "var(--accent)", opacity: 1 - k * 0.25 }));
+      }
+    }
+  });
+  for (const t of [0, 12, 24, 36, 47]) svg.append(s("text", { x: X(t), y: ht - 8, "text-anchor": "middle" }, `h${t}`));
+  const total = nearHours + farHours;
+  const stat = h("p", { class: "cap mono" }, `Illustrative draw on ${patients.length} synthetic patients: ${near + far} of ${total} signal-hours measured (${((100 * (near + far)) / total).toFixed(0)}%).`);
+  return [svg, stat];
+}
+
+function setPreset(name) {
+  const site = study.explorer.sites[name];
+  state.preset = name;
+  state.policy = { base_rates: [...site.base_rates], informativeness: site.informativeness };
+}
+
+function renderExplorer() {
+  const host = document.getElementById("explorer-body");
+  host.replaceChildren(
+    h("div", {}, sliders()),
+    h("div", {},
+      h("h3", { style: "font-size:13px;margin:0 0 4px" }, "Probability a signal is measured in a given hour"),
+      rateCurves(),
+      h("div", { style: "display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:12px;flex-wrap:wrap" },
+        h("h3", { style: "font-size:13px;margin:0" }, "Same patients, this policy: grey line is hidden severity, ticks are measurements of signals 1 to 3"),
+        h("button", { type: "button", on: { click: () => { state.draw++; renderExplorer(); } } }, "Redraw measurements")),
+      timelines()));
+}
+
+function explorer() {
+  return h("section", { "aria-labelledby": "e-head" },
+    h("h2", { id: "e-head" }, "Observation-policy explorer"),
+    h("p", { class: "cap" }, "A site is only a measurement policy: physiology is generated identically everywhere. Pick a site or move the sliders to see when measurements happen. At the escalation site, sicker patients are measured more, so measurement timing itself leaks risk; that is the shortcut a model can learn. The same random numbers are reused across policies, so differences come from the policy alone."),
+    h("div", { class: "explorer", id: "explorer-body" }));
+}
+
+function render() {
+  const scroll = window.scrollY;
+  app.replaceChildren(
+    h("div", { class: "toolbar" }, h("label", {}, "Training site"),
+      seg("Training site", sites().map((n) => [n, SITE_LABEL[n]]), state.train, (v) => { state.train = v; render(); })),
+    tiles(), matrix(), rocPanels(), calibrationPanels(), shiftSummary(), explorer());
+  renderExplorer();
+  window.scrollTo(0, scroll);
+}
+
+function footer() {
+  const c = study.config;
+  document.getElementById("foot").append(
+    h("p", {}, study.disclaimer),
+    h("p", {}, `Seeds ${study.seeds[0]} to ${study.seeds[study.seeds.length - 1]}; ${c.n_patients} training-site patients and ${c.n_test_patients} patients per other site per seed; prediction hours ${c.prediction_times.join(", ")}; label is onset within ${c.horizon} h; logistic regression on last value, measured flag, hours since last measurement and count per signal.`),
+    h("p", {}, "Regenerate with ", h("code", {}, "python -m vitalshift.demo"), "."));
+}
+
+const themeButton = document.getElementById("theme");
+function applyTheme(t) {
+  document.documentElement.setAttribute("data-theme", t);
+  themeButton.textContent = t === "dark" ? "Light" : "Dark";
+  try { localStorage.setItem("vitalshift-theme", t); } catch (e) { }
+}
+themeButton.addEventListener("click", () => applyTheme(document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark"));
+let saved = null;
+try { saved = localStorage.getItem("vitalshift-theme"); } catch (e) { }
+applyTheme(saved || "dark");
+
+try {
+  study = JSON.parse(document.getElementById("study").textContent);
+  if (!study.cells || study.cells.length === 0) throw new Error("the study file has no results");
+  setPreset("escalation");
+  render();
+  footer();
+} catch (err) {
+  app.replaceChildren(h("section", { class: "error", role: "alert" }, h("h2", {}, "Could not load results"), h("p", {}, `${err.message}. Regenerate them with python -m vitalshift.demo.`)));
+}
+})();
+</script>
+</body>
+</html>
