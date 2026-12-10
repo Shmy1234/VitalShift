@@ -1,42 +1,33 @@
 # PROGRESS (rewrite each session; newest state only; under 60 lines)
 
 ## Current goal
-v0.1 base version on branch `agent/v01-base`: draft spec plus the core simulator-to-evaluation workflow. Awaiting owner review.
+v1 finish on branch `agent/v1-finish` (from merged base): cross-site shift study, results dashboard, one-command demo, recruiter README. Awaiting owner review.
 
-## Done (verified locally: `./verify --fast` PASS on Python 3.11.9, Windows)
-- `docs/spec.md` (Status: draft, pending owner approval) and `docs/architecture.md`.
-- Python package `vitalshift` in `src/`: synthetic physiology (hidden latent severity, onsets, three signals), per-site observation policies, leakage-safe features, patient-level splits, logistic regression, AUROC, ECE, bootstrap intervals, standard vs policy-randomized training, JSON report, CLI.
-- 28 tests in `tests/` covering determinism, leakage, patient-level splits, metrics, settings, end to end CLI.
-- `pyproject.toml` and pinned `requirements-dev.txt` (protected paths, review as protected-change). Ruff excludes `scripts/` because the protected `scripts/guard.py` does not pass the project lint rules.
+## Done (verified locally: `./verify --fast` PASS, 38 tests, Python 3.11.9, Windows)
+- Base from PR #4: synthetic simulator, per-site observation policies, leakage-safe features, patient-level splits, logistic regression, AUROC/ECE, bootstrap intervals, CLI.
+- `experiment.evaluate_trial(seed, train_site, config)` now returns scored predictions for any training site; `run_trial` reuses it (same results as before).
+- `curves` and `study`: every train site x test site x method (standard, policy-randomized) over 10 seeds with intervals, ROC and reliability curves, shift summary, paired mitigation effect, explorer inputs.
+- `demo` and `web/dashboard.html`: `python -m vitalshift.demo --open` writes `artifacts/demo/study.json` and a self-contained `index.html` (dark-first, light toggle, accent #2DD4BF): headline tiles, cross-site matrix (AUROC/ECE), ROC small multiples, calibration plots, shift summary, observation-policy explorer. Checked by eye in the in-app browser (desktop, dark and light); no console errors.
+- README rewritten with a results table; `docs/architecture.md` updated.
+- `pyproject.toml` changed once: package-data for `web/*.html` (protected, own commit).
 
-## How to run
-```
-python -m venv .venv
-.venv/Scripts/python -m pip install -r requirements-dev.txt
-PYTHONPATH=src RANDOM_SEED=1234 APP_ENV=development LOG_LEVEL=info python -m vitalshift.cli --out artifacts/results.json
-./verify --fast
-```
-Default experiment (10 seeds, 800 train-site patients) took about 4 s on a laptop (measured, one run).
-
-## Simulated results (seed 1234, 10 trials; synthetic, not clinical)
-- Standard in-site AUROC 0.666, routine_dense 0.655, routine_sparse 0.575; randomized 0.659, 0.658, 0.577.
-- Mean cross-site AUROC degradation: standard 0.051, randomized 0.042; the bootstrap intervals overlap, so the base does not show that randomization helps. Signal is weak (AUROC near 0.66) and sparse-site loss is partly lost information, not only a learned shortcut.
+## Simulated results (seed 1234, 10 seeds; synthetic, not clinical)
+- Randomization removes AUROC drop: A +0.009 (-0.005 to 0.026), B +0.037 (0.003 to 0.072), C +0.057 (0.013 to 0.111). ECE rise removed: A +0.008, B +0.050, C +0.057.
+- Site C "drop" is negative because its in-site model is the weakest (information loss).
 
 ## Not verified / not done
-- No acceptance tests in `acceptance/` (protected, owner-owned); spec names proposed ones.
-- No LightGBM, GRU, dashboard, benchmark smoke test or packaging. No package install step (tests and CLI use `PYTHONPATH=src` / pytest `pythonpath`).
-- `./verify --full` not run; CI not run; coverage and mutation testing not run.
-- Site policies and task parameters are placeholders pending the owner's choice.
+- `./verify --full` and CI not run; no axe/Playwright accessibility check; mobile layout not inspected (emulation stayed 1024 wide), contrast not formally measured.
+- No acceptance tests in `acceptance/` (owner-owned); spec still draft.
+- No LightGBM, GRU, abstention analysis, benchmark smoke test or hosted dashboard. Dashboard is static HTML, not React.
+- Generator signal is weak (AUROC about 0.58 to 0.68); site policies are placeholders.
+- Screenshots in README are placeholders.
 
 ## Next (max 5, ordered)
-1. Owner reviews and approves or edits `docs/spec.md`; add acceptance tests.
-2. Tune generator so the policy shortcut matters more (stronger precursor signal, check degradation with intervals).
-3. Add LightGBM and GRU baselines (approval for dependencies needed).
-4. Static dashboard (Vite + React) reading the results JSON.
-5. Benchmark smoke test and release packaging in CI.
+1. Owner approves `docs/spec.md`, adds acceptance tests.
+2. Strengthen the generator so the policy shortcut matters more, re-run study.
+3. LightGBM and GRU baselines (dependency approval needed).
+4. Playwright + axe check of the dashboard; take README screenshots.
+5. Host the dashboard (GitHub Pages).
 
 ## Gotchas / do not
-- Never edit protected paths; `pyproject.toml` and `requirements-dev.txt` changed here only as part of this reviewed base.
-
-## Open questions for human
-- Approve the spec; confirm site policies, prediction task and dashboard hosting.
+- Never edit protected paths. Fetch of `origin` failed (private repo, wrong gh account); branch cut from the local `origin/main` ref (91ee311, PR #4 merge).
