@@ -83,17 +83,42 @@ function withFocus(draw) {
   const target = key ? focusables.get(key) : null;
   if (target) target.focus();
 }
+function moveFocus(items, index, delta) {
+  if (!items.length) return;
+  const next = (index + delta + items.length) % items.length;
+  items[next].focus();
+}
+function handleGroupKey(event, items, index) {
+  if (event.key === "ArrowRight" || event.key === "ArrowDown") {
+    if (event.preventDefault) event.preventDefault();
+    moveFocus(items, index, 1);
+  } else if (event.key === "ArrowLeft" || event.key === "ArrowUp") {
+    if (event.preventDefault) event.preventDefault();
+    moveFocus(items, index, -1);
+  } else if (event.key === "Home") {
+    if (event.preventDefault) event.preventDefault();
+    items[0].focus();
+  } else if (event.key === "End") {
+    if (event.preventDefault) event.preventDefault();
+    items[items.length - 1].focus();
+  }
+}
 function seg(name, options, current, onPick) {
-  return h("div", { class: "seg", role: "group", "aria-label": name },
-    options.map(([value, label]) => button(`${name}:${value}`, label, () => onPick(value), value === current)));
+  const buttons = [];
+  options.forEach(([value, label], index) => {
+    const node = button(`${name}:${value}`, label, () => onPick(value), value === current);
+    node.addEventListener("keydown", (event) => handleGroupKey(event, buttons, index));
+    buttons.push(node);
+  });
+  return h("div", { class: "seg", role: "group", "aria-label": name }, buttons);
 }
 
 function legend() {
-  return h("div", { class: "legend" }, study.methods.map((m) => {
-    const sw = s("svg", { width: 28, height: 10, viewBox: "0 0 28 10", style: "width:28px" },
+  return h("div", { class: "legend", role: "list", "aria-label": "Method legend" }, study.methods.map((m) => {
+    const sw = s("svg", { width: 28, height: 10, viewBox: "0 0 28 10", style: "width:28px", "aria-hidden": "true" },
       s("line", { x1: 0, y1: 5, x2: 28, y2: 5, stroke: color(m), "stroke-width": 2.5, "stroke-dasharray": dash(m) }),
       m === "randomized" ? s("circle", { cx: 14, cy: 5, r: 3, fill: color(m) }) : s("rect", { x: 11, y: 2, width: 6, height: 6, fill: color(m) }));
-    return h("span", {}, sw, METHOD_LABEL[m]);
+    return h("span", { role: "listitem" }, sw, METHOD_LABEL[m]);
   }));
 }
 
