@@ -1,9 +1,10 @@
-# VitalShift architecture (v0.1 base, draft)
+# VitalShift architecture (draft)
 
 Package `vitalshift` under `src/`. Dependencies point downward only.
 
 ```
 cli -> experiment -> {features, models, metrics, splits, sites, report}
+demo -> study -> {experiment, curves, metrics, sites, physiology, report}
 features -> policy -> physiology
 sites -> policy
 policy -> physiology
@@ -21,8 +22,11 @@ policy -> physiology
 | `metrics` | AUROC, ECE, bootstrap interval. |
 | `experiment` | One trial per seed, then aggregation over seeds. |
 | `report` | Labelled JSON results. |
+| `curves` | ROC points on a fixed grid and reliability bin counts. |
+| `study` | Every train-site by test-site by method cell over seeds: intervals, curves, shift and paired mitigation effect, explorer inputs. |
+| `demo` | One command: runs the study, writes `study.json` and the self-contained dashboard (`web/dashboard.html`), optionally opens it. |
 | `cli` | Entry point; reads `RANDOM_SEED` and output path. |
 
 Randomness enters only through `numpy.random.Generator` objects built from the seed in `experiment`. No module reads the clock.
 
-Run: `python -m vitalshift.cli --out results.json`.
+Run: `python -m vitalshift.cli --out results.json` for one training site, `python -m vitalshift.demo --open` for the full study and dashboard.

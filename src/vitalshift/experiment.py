@@ -34,6 +34,12 @@ class SiteMetrics:
 
 
 @dataclass(frozen=True, slots=True)
+class Scored:
+    y: NDArray[np.int64]
+    probability: NDArray[np.float64]
+
+
+@dataclass(frozen=True, slots=True)
 class TrialResult:
     metrics: dict[str, dict[str, SiteMetrics]]
 
@@ -87,15 +93,18 @@ def _stack(parts: list[FeatureSet]) -> FeatureSet:
     )
 
 
-def _score(model: Predictor, features: FeatureSet) -> SiteMetrics:
-    probability = model.predict_proba(features.x)
-    return SiteMetrics(auroc=auroc(features.y, probability), ece=ece(features.y, probability))
+def _metrics(scored: Scored) -> SiteMetrics:
+    return SiteMetrics(
+        auroc=auroc(scored.y, scored.probability), ece=ece(scored.y, scored.probability)
+    )
 
 
-def run_trial(seed: int, config: ExperimentConfig) -> TrialResult:
+def evaluate_trial(
+    seed: int, train_site: str, config: ExperimentConfig
+) -> dict[str, dict[str, Scored]]:
     streams = [np.random.default_rng(s) for s in np.random.SeedSequence(seed).spawn(5)]
     cohort_rng, split_rng, policy_rng, observe_rng, other_rng = streams
-    train_policy = SITES[TRAIN_SITE]
+    train_policy = SITES[train_site]
     cohort = generate_cohort(cohort_rng, config.n_patients, config.physiology)
     train_ids, test_ids = patient_split(split_rng, config.n_patients, config.test_fraction)
     standard = _features(cohort, train_ids, train_policy, observe_rng, config)
@@ -107,16 +116,28 @@ def run_trial(seed: int, config: ExperimentConfig) -> TrialResult:
     }
     evaluation = {IN_SITE: _features(cohort, test_ids, train_policy, observe_rng, config)}
     for name, policy in SITES.items():
-        if name == TRAIN_SITE:
+        if name == train_site:
             continue
         fresh = generate_cohort(other_rng, config.n_test_patients, config.physiology)
         everyone = np.arange(config.n_test_patients, dtype=np.int64)
         evaluation[name] = _features(fresh, everyone, policy, observe_rng, config)
-    metrics = {
-        method: {site: _score(model, features) for site, features in evaluation.items()}
+    return {
+        method: {
+            site: Scored(features.y, model.predict_proba(features.x))
+            for site, features in evaluation.items()
+        }
         for method, model in models.items()
     }
-    return TrialResult(metrics=metrics)
+
+
+def run_trial(seed: int, config: ExperimentConfig) -> TrialResult:
+    scored = evaluate_trial(seed, TRAIN_SITE, config)
+    return TrialResult(
+        metrics={
+            method: {site: _metrics(result) for site, result in by_site.items()}
+            for method, by_site in scored.items()
+        }
+    )
 
 
 def _interval(values: list[float], rng: np.random.Generator) -> Interval:

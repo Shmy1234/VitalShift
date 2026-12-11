@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VitalShift results</title>
+__STYLES_HTML__
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div class="brand">
+    <svg width="40" height="40" viewBox="0 0 40 40" aria-hidden="true" style="width:40px">
+      <rect x="1" y="1" width="38" height="38" rx="9" fill="none" stroke="var(--accent)" stroke-width="2"/>
+      <path d="M7 22h6l3-9 5 16 3-10 2 3h7" fill="none" stroke="var(--accent)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+    </svg>
+    <div>
+      <h1>VitalShift</h1>
+      <p>Does an early-warning model learn physiology, or the hospital's measurement habits?</p>
+    </div>
+  </div>
+  <div class="seg">
+    <span class="badge" title="Every number on this page comes from synthetic patients">Simulated &middot; synthetic data &middot; not clinical</span>
+    <button id="theme" type="button" aria-label="Toggle light and dark theme">Light</button>
+  </div>
+</header>
+<noscript><section class="error">This dashboard needs JavaScript to draw its charts. The raw numbers are in study.json next to this page.</section></noscript>
+<div id="app"></div>
+<footer id="foot"></footer>
+</div>
+<script id="study" type="application/json">__STUDY_JSON__</script>
+<script>
+(() => {
+const NS = "http://www.w3.org/2000/svg";
+const SITE_LABEL = { escalation: "Site A: escalation", routine_dense: "Site B: routine dense", routine_sparse: "Site C: routine sparse" };
+const SHORT = { escalation: "A escalation", routine_dense: "B routine dense", routine_sparse: "C routine sparse" };
+const METHOD_LABEL = { standard: "Standard training", randomized: "Policy-randomized training" };
+const SIGNALS = ["signal 1", "signal 2", "signal 3"];
+const app = document.getElementById("app");
+const state = { train: "escalation", metric: "auroc", policy: null, preset: "escalation", draw: 1, drawn: 0 };
+let study;
+
+function h(tag, attrs, ...kids) {
+  const node = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) {
+    if (k === "on") for (const [e, f] of Object.entries(v)) node.addEventListener(e, f);
+    else if (v !== false && v !== null && v !== undefined) node.setAttribute(k, v);
+  }
+  for (const kid of kids.flat()) if (kid !== null && kid !== undefined) node.append(kid instanceof Node ? kid : document.createTextNode(kid));
+  return node;
+}
+function s(tag, attrs, ...kids) {
+  const node = document.createElementNS(NS, tag);
+  for (const [k, v] of Object.entries(attrs || {})) if (v !== null && v !== undefined) node.setAttribute(k, v);
+  for (const kid of kids.flat()) if (kid !== null && kid !== undefined) node.append(kid instanceof Node ? kid : document.createTextNode(kid));
+  return node;
+}
+const f3 = (v) => (v === null || v === undefined ? "n/a" : v.toFixed(3));
+const sgn = (v) => (v > 0 ? "+" : "") + v.toFixed(3);
+const ci = (i) => `95% CI ${f3(i.low)} to ${f3(i.high)}`;
+const cell = (train, method, test) => study.cells.find((c) => c.train === train && c.method === method && c.test === test);
+const sites = () => Object.keys(study.explorer.sites);
+const color = (m) => (m === "randomized" ? "var(--accent)" : "var(--standard)");
+const dash = (m) => (m === "randomized" ? null : "5 4");
+
+const focusables = new Map();
+function button(key, label, onClick, pressed) {
+  const node = h("button", { type: "button", "data-focus": key, "aria-pressed": pressed === undefined ? false : String(pressed), on: { click: onClick } }, label);
+  focusables.set(key, node);
+  return node;
+}
+function withFocus(draw) {
+  const active = document.activeElement;
+  const key = active && active.getAttribute ? active.getAttribute("data-focus") : null;
+  draw();
+  const target = key ? focusables.get(key) : null;
+  if (target) target.focus();
+}
+function seg(name, options, current, onPick) {
+  return h("div", { class: "seg", role: "group", "aria-label": name },
+    options.map(([value, label]) => button(`${name}:${value}`, label, () => onPick(value), value === current)));
+}
+
+function legend() {
+  return h("div", { class: "legend" }, study.methods.map((m) => {
+    const sw = s("svg", { width: 28, height: 10, viewBox: "0 0 28 10", style: "width:28px" },
+      s("line", { x1: 0, y1: 5, x2: 28, y2: 5, stroke: color(m), "stroke-width": 2.5, "stroke-dasharray": dash(m) }),
+      m === "randomized" ? s("circle", { cx: 14, cy: 5, r: 3, fill: color(m) }) : s("rect", { x: 11, y: 2, width: 6, height: 6, fill: color(m) }));
+    return h("span", {}, sw, METHOD_LABEL[m]);
+  }));
+}
+
+__RESULTS_JS__
+__EXPLORER_JS__
+function syncUrl() {
+  const query = new URLSearchParams({ train: state.train, metric: state.metric });
+  try { history.replaceState(null, "", "#" + query.toString()); } catch (e) { }
+}
+
+function readUrl() {
+  const query = new URLSearchParams((location.hash || "").replace(/^#/, ""));
+  if (sites().includes(query.get("train"))) state.train = query.get("train");
+  if (["auroc", "ece"].includes(query.get("metric"))) state.metric = query.get("metric");
+}
+
+function render() {
+  const scroll = window.scrollY;
+  withFocus(() => {
+    app.replaceChildren(
+      h("div", { class: "toolbar" }, h("label", {}, "Training site"),
+        seg("Training site", sites().map((n) => [n, SITE_LABEL[n]]), state.train, (v) => { state.train = v; render(); })),
+      tiles(), matrix(), rocPanels(), calibrationPanels(), shiftSummary(), explorer());
+    renderExplorer();
+  });
+  syncUrl();
+  window.scrollTo(0, scroll);
+}
+
+function footer() {
+  const c = study.config;
+  document.getElementById("foot").append(
+    h("p", {}, study.disclaimer),
+    h("p", {}, `Seeds ${study.seeds[0]} to ${study.seeds[study.seeds.length - 1]}; ${c.n_patients} training-site patients and ${c.n_test_patients} patients per other site per seed; prediction hours ${c.prediction_times.join(", ")}; label is onset within ${c.horizon} h; logistic regression on last value, measured flag, hours since last measurement and count per signal.`),
+    h("p", {}, "Regenerate with ", h("code", {}, "python -m vitalshift.demo"), "."));
+}
+
+const themeButton = document.getElementById("theme");
+function applyTheme(t) {
+  document.documentElement.setAttribute("data-theme", t);
+  themeButton.textContent = t === "dark" ? "Light" : "Dark";
+  try { localStorage.setItem("vitalshift-theme", t); } catch (e) { }
+}
+themeButton.addEventListener("click", () => applyTheme(document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark"));
+let saved = null;
+try { saved = localStorage.getItem("vitalshift-theme"); } catch (e) { }
+applyTheme(saved || "dark");
+
+try {
+  study = JSON.parse(document.getElementById("study").textContent);
+  if (!study.cells || study.cells.length === 0) {
+    app.replaceChildren(h("section", { class: "empty" }, h("h2", {}, "No study results yet"), h("p", {}, "Run python -m vitalshift.demo to generate them, then open the page it writes.")));
+  } else {
+    setPreset("escalation");
+    readUrl();
+    render();
+    footer();
+  }
+} catch (err) {
+  app.replaceChildren(h("section", { class: "error", role: "alert" }, h("h2", {}, "Could not load results"), h("p", {}, `${err.message}. Regenerate them with python -m vitalshift.demo.`)));
+}
+})();
+</script>
+</body>
+</html>
