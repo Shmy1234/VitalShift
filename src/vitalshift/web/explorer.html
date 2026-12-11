@@ -230,14 +230,14 @@ function renderExplorer() {
     host.replaceChildren(h("div", { class: "policy-bar" },
       h("div", { class: "policy-presets" }, h("p", { class: "toolbar-label" }, "Policy preset"), controls.presets), redraw),
       comparisonHost, controls.adjustments,
-      h("details", { id: "explorer-details", class: "explorer-details", open: expanded || null },
+      h("details", { id: "explorer-details", class: "explorer-details", open: expanded ? "" : null },
         h("summary", {}, "Measurement probabilities and all example timelines"), plotsHost));
   });
   drawPlots(measurementOpen);
 }
 
 function explorer() {
-  return h("section", { "aria-labelledby": "e-head" },
+  return h("section", { id: "explore", tabindex: "-1", "aria-labelledby": "e-head" },
     h("h2", { id: "e-head" }, "Observation-policy explorer"),
     h("p", { class: "cap" }, "Switch policies to see which hours get measured. Both tracks use the same synthetic trajectory and random draw. At the escalation site, sicker patients are measured more, so timing itself can reveal risk."),
     h("div", { class: "explorer", id: "explorer-body" }));

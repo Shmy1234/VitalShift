@@ -17,9 +17,14 @@ __STYLES_HTML__
     </svg>
     <span>VitalShift</span>
   </div>
+  <nav aria-label="Study navigation">
+    <a href="#explore">Explore</a>
+    <a href="#results">Results</a>
+    <a href="#foot">Methods</a>
+  </nav>
   <button id="theme" type="button" aria-label="Switch to light theme" aria-pressed="false">Light</button>
 </header>
-<div class="intro" aria-labelledby="page-title">
+<section class="intro" aria-labelledby="page-title">
   <div>
     <p class="eyebrow">Observation research lab</p>
     <h1 id="page-title">Same physiology.<br>Different observations.</h1>
@@ -28,11 +33,11 @@ __STYLES_HTML__
     <p>Does an early-warning model learn physiology or a hospital's measurement habits? Explore the observation policies, then see how the models transfer between synthetic hospitals.</p>
     <p class="study-label"><span>Simulated</span> Synthetic data. Research use only.</p>
   </div>
-</div>
+</section>
 <noscript><p class="notice error">Enable JavaScript to explore the charts, or <a href="study.json">open the study data</a>.</p><style>.loading { display: none; }</style></noscript>
 <div id="status" class="sr" role="status" aria-live="polite" aria-atomic="true"></div>
 <main id="app" tabindex="-1" aria-busy="true"><p class="notice loading">Loading the embedded study&hellip;</p></main>
-<footer id="foot"></footer>
+<footer id="foot" tabindex="-1"></footer>
 </div>
 <script id="study" type="application/json">__STUDY_JSON__</script>
 <script>
@@ -44,7 +49,7 @@ const METHOD_LABEL = { standard: "Standard training", randomized: "Policy-random
 const SIGNALS = ["signal 1", "signal 2", "signal 3"];
 const app = document.getElementById("app");
 const statusNode = document.getElementById("status");
-const state = { train: "escalation", metric: "auroc", policy: null, preset: "escalation", draw: 1, drawn: 0 };
+const state = { train: "escalation", test: null, metric: "auroc", policy: null, preset: "escalation", draw: 1, drawn: 0 };
 let study;
 
 function announce(message) {
@@ -129,33 +134,37 @@ function legend() {
 __RESULTS_JS__
 __EXPLORER_JS__
 function syncUrl() {
-  const query = new URLSearchParams({ train: state.train, metric: state.metric });
+  const params = { train: state.train, metric: state.metric };
+  if (state.test) params.test = state.test;
+  const query = new URLSearchParams(params);
   try { history.replaceState(null, "", "#" + query.toString()); } catch (e) { }
 }
 
 function readUrl() {
   const query = new URLSearchParams((location.hash || "").replace(/^#/, ""));
   if (sites().includes(query.get("train"))) state.train = query.get("train");
+  state.test = sites().includes(query.get("test")) ? query.get("test") : null;
   if (["auroc", "ece"].includes(query.get("metric"))) state.metric = query.get("metric");
   if (["dark", "light"].includes(query.get("theme"))) applyTheme(query.get("theme"), false);
 }
 
-function render() {
+function render(sync = true) {
   const scroll = window.scrollY;
   withFocus(() => {
     app.replaceChildren(explorer(), tiles(), matrix(), rocPanels(), calibrationPanels(), shiftSummary());
     renderExplorer();
   });
-  syncUrl();
+  if (sync) syncUrl();
   window.scrollTo(0, scroll);
 }
 
 window.addEventListener("hashchange", () => {
   if (!study || !study.cells || study.cells.length === 0) return;
   const prevTrain = state.train;
+  const prevTest = state.test;
   const prevMetric = state.metric;
   readUrl();
-  if (state.train !== prevTrain || state.metric !== prevMetric) render();
+  if (state.train !== prevTrain || state.test !== prevTest || state.metric !== prevMetric) render();
 });
 
 function footer() {
@@ -195,8 +204,11 @@ try {
   } else {
     setPreset("escalation");
     readUrl();
-    render();
+    const fragment = location.hash.slice(1);
+    const anchored = ["app", "explore", "results", "matrix", "foot"].includes(fragment);
+    render(!anchored);
     footer();
+    if (anchored) document.getElementById(fragment)?.scrollIntoView?.();
   }
 } catch (err) {
   app.replaceChildren(h("section", { class: "notice error", role: "alert", "aria-labelledby": "error-head" }, h("h2", { id: "error-head" }, "Could not load results"), h("p", {}, `${err.message}. Regenerate them with `, h("code", {}, "python -m vitalshift.demo"), ".")));

@@ -30,21 +30,26 @@ function tiles() {
   const rnd = study.shift.find((r) => r.train === state.train && r.method === "randomized");
   const mit = study.mitigation.find((r) => r.train === state.train);
   const home = cell(state.train, "standard", state.train).auroc;
+  const inSite = sites().map((site) => cell(site, "standard", site).auroc.mean).filter(Number.isFinite);
   const tile = (k, i, note) => h("div", { class: "tile" }, h("div", { class: "k" }, k), h("div", { class: "v" }, sgn(i.mean)), h("div", { class: "ci" }, ci(i)), note ? h("div", { class: "ci" }, note) : null);
-  return h("section", { "aria-labelledby": "t-head" },
+  return h("section", { id: "results", tabindex: "-1", "aria-labelledby": "t-head" },
     h("h2", { id: "t-head" }, "Performance across sites"),
-    h("p", { class: "cap" }, `Simulated. Mean over ${study.seeds.length} seeds with bootstrap 95% intervals. In-site held-out AUROC (standard): ${f3(home.mean)}. Drop = in-site minus other-site AUROC, averaged over the two other sites. Positive is worse.`),
     h("div", { class: "toolbar" }, h("span", { class: "toolbar-label" }, "Training site"),
       seg("Training site", sites().map((n) => [n, SITE_LABEL[n]]), state.train, (v) => {
         state.train = v;
+        state.test = null;
         render();
         announce(`Selected training site ${SITE_LABEL[v]}`);
       })),
+    h("p", { class: "cap" }, `Simulated mean over ${study.seeds.length} seeds with bootstrap 95% intervals. In-site held-out AUROC (standard): ${f3(home.mean)}. A positive drop means AUROC was lower at the other sites.`),
     h("div", { class: "tiles" },
       tile("AUROC drop, standard training", std.auroc_drop),
       tile("AUROC drop, policy-randomized", rnd.auroc_drop),
       tile("AUROC drop removed by randomization", mit.auroc_drop_reduction, "paired per seed; positive helps"),
-      tile("ECE rise removed by randomization", mit.ece_rise_reduction, "calibration error, paired per seed")));
+      tile("ECE rise removed by randomization", mit.ece_rise_reduction, "calibration error, paired per seed")),
+    inSite.length ? h("p", { class: "caption result-context" },
+      `In-site standard AUROC ranged from ${f3(Math.min(...inSite))} to ${f3(Math.max(...inSite))} across the synthetic sites. `,
+      state.train === "routine_sparse" && std.auroc_drop.mean < 0 ? "Site C scored higher at the other sites, so its standard AUROC drop is negative." : null) : null);
 }
 
 function matrix() {
@@ -53,7 +58,7 @@ function matrix() {
   const metricLabel = isA ? "AUROC" : "ECE";
   const shade = (v) => {
     const t = isA ? Math.min(1, Math.max(0, (v - 0.5) / 0.25)) : Math.min(1, v / 0.12);
-    return `color-mix(in srgb, ${isA ? "var(--accent)" : "var(--standard)"} calc(${t.toFixed(3)} * var(--tint)), transparent)`;
+    return `color-mix(in oklch, ${isA ? "var(--accent)" : "var(--standard)"} calc(${t.toFixed(3)} * var(--tint)), transparent)`;
   };
   const grid = all.map(() => []);
   const focusCell = (r, c) => {
@@ -69,8 +74,8 @@ function matrix() {
     else if (event.key === "Home") { if (event.preventDefault) event.preventDefault(); focusCell(r, 0); }
     else if (event.key === "End") { if (event.preventDefault) event.preventDefault(); focusCell(r, all.length - 1); }
   };
-  const rows = all.map((train, r) => h("tr", { class: train === state.train ? "active-row" : null, "aria-current": train === state.train ? "row" : null },
-    h("th", { scope: "row" }, SHORT[train]),
+  const rows = all.map((train, r) => h("tr", { role: "row", class: train === state.train ? "active-row" : null, "aria-current": train === state.train ? "true" : null },
+    h("th", { role: "rowheader", id: `train-${r}`, scope: "row" }, h("span", { class: "compact-label" }, "Train · "), SHORT[train]),
     all.map((test, c) => {
       const parts = study.methods.map((m) => {
         const val = cell(train, m, test)[state.metric];
@@ -78,27 +83,68 @@ function matrix() {
       });
       const intervals = study.methods.map((m) => h("div", {}, `${m === "standard" ? "std" : "rand"} ${ci(cell(train, m, test)[state.metric])}`));
       const mean = cell(train, "standard", test)[state.metric].mean;
+      const selected = state.train === train && state.test === test;
       const sum = h("summary", {
+        id: `interval-${r}-${c}`,
         "data-row": String(r),
         "data-col": String(c),
         "aria-label": `${SHORT[train]} to ${SHORT[test]} ${metricLabel} intervals`,
         on: { keydown: onCellKey(r, c) }
-      }, "interval");
+      }, "Intervals");
       grid[r][c] = sum;
-      return h("td", { class: train === test ? "diag" : null, style: `background:${shade(mean)}` }, parts, h("details", {}, sum, intervals));
+      const inspect = h("button", { type: "button", "aria-pressed": String(selected), "aria-label": `Inspect curves: ${SHORT[train]} to ${SHORT[test]}`, on: { click: () => {
+        state.train = train;
+        state.test = test;
+        render();
+        document.getElementById("matrix-inspector-head")?.focus();
+        announce(`Showing ROC and calibration for ${SHORT[train]} to ${SHORT[test]}`);
+      } } }, "Inspect curves");
+      const cellClass = [train === test ? "diag" : "", selected ? "selected" : ""].filter(Boolean).join(" ") || null;
+      return h("td", { role: "cell", headers: `train-${r} test-${c}`, class: cellClass, style: Number.isFinite(mean) ? `background:${shade(mean)}` : null },
+        h("span", { class: "compact-label", "aria-hidden": "true" }, `Test · ${SHORT[test]}${train === test ? " (in-site)" : ""}`),
+        parts, h("details", { open: selected ? "" : null }, sum, intervals, inspect));
     })));
-  return h("section", { "aria-labelledby": "m-head" },
-    h("h2", { id: "m-head" }, "Cross-site matrix: train at one site, test at every site"),
-    h("p", { class: "cap" }, `Simulated ${isA ? "AUROC (higher is better)" : "expected calibration error, 10 equal-width bins (lower is better)"}. Dashed diagonal: held-out patients of the training site. Off-diagonal: fresh patients observed under the other site's policy. Shading follows standard training. Open "interval" in a cell for the 95% confidence interval, or use arrow keys to move across cells.`),
-    h("div", { class: "toolbar", style: "margin:0 0 12px" }, h("span", { class: "toolbar-label" }, "Metric"), seg("Metric", [["auroc", "AUROC"], ["ece", "ECE"]], state.metric, (v) => {
+  return h("section", { id: "matrix", "aria-labelledby": "m-head" },
+    h("h2", { id: "m-head" }, "Train and test across sites"),
+    h("p", { class: "cap" }, `Simulated ${isA ? "AUROC (higher is better)" : "expected calibration error, 10 equal-width bins (lower is better)"}. Dashed borders mark held-out patients at the training site. Shading follows standard training. Open Intervals to see 95% confidence intervals and inspect curves.`),
+    h("div", { class: "toolbar" }, h("span", { class: "toolbar-label" }, "Metric"), seg("Metric", [["auroc", "AUROC"], ["ece", "ECE"]], state.metric, (v) => {
       state.metric = v;
       render();
       announce(`Switched matrix metric to ${v === "auroc" ? "AUROC" : "ECE"}`);
     })),
     h("div", { class: "table-wrap", role: "region", "aria-label": "Cross-site matrix table", tabindex: "0" },
-      h("table", {}, h("caption", { class: "sr" }, `Train site by test site ${metricLabel} values`),
-        h("thead", {}, h("tr", {}, h("th", { scope: "col" }, "train \\ test"), all.map((t) => h("th", { scope: "col" }, SHORT[t])))),
-        h("tbody", {}, rows))));
+      h("table", { role: "table" }, h("caption", { class: "sr" }, `Train site by test site ${metricLabel} values`),
+        h("thead", { role: "rowgroup" }, h("tr", { role: "row" }, h("th", { role: "columnheader", scope: "col" }, "Train site / test site"),
+          all.map((t, c) => h("th", { role: "columnheader", id: `test-${c}`, scope: "col" }, SHORT[t])))),
+        h("tbody", { role: "rowgroup" }, rows))),
+    state.test ? matrixInspector(all, metricLabel) : null);
+}
+
+function matrixInspector(allSites, metricLabel) {
+  const roc = rocPanels(state.test);
+  const calibration = calibrationPanels(state.test);
+  bindPanelKeys([roc.svg, calibration.svg]);
+  const mitigation = study.mitigation.find((row) => row.train === state.train);
+  const interval = state.metric === "auroc" ? mitigation.auroc_drop_reduction : mitigation.ece_rise_reduction;
+  const benefit = state.metric === "auroc" ? "AUROC drop removed by randomization" : "ECE rise removed by randomization";
+  const trigger = `interval-${allSites.indexOf(state.train)}-${allSites.indexOf(state.test)}`;
+  const closeInspector = () => {
+    state.test = null;
+    render();
+    document.getElementById(trigger)?.focus();
+    announce("Closed the curve inspector");
+  };
+  return h("div", { class: "matrix-inspector", role: "region", "aria-labelledby": "matrix-inspector-head", on: { keydown: (event) => {
+    if (event.key === "Escape") {
+      if (event.preventDefault) event.preventDefault();
+      closeInspector();
+    }
+  } } },
+    h("div", { class: "comparison-heading" },
+      h("h3", { id: "matrix-inspector-head", tabindex: "-1" }, `Train ${SHORT[state.train]} · test ${SHORT[state.test]}`),
+      h("button", { type: "button", on: { click: closeInspector } }, "Close inspector")),
+    h("p", { class: "caption" }, `Simulated. ${benefit} across the two other test sites: ${sgn(interval.mean)} (${ci(interval)}, paired per seed).`),
+    legend(), h("div", { class: "grid2", "aria-label": `${metricLabel} curve inspection` }, roc.panel, calibration.panel));
 }
 
 function bindPanelKeys(charts) {
@@ -107,9 +153,9 @@ function bindPanelKeys(charts) {
   });
 }
 
-function rocPanels() {
+function rocPanels(testSite) {
   const charts = [];
-  const panels = sites().map((test) => {
+  const panels = (testSite ? [testSite] : sites()).map((test) => {
     const std = cell(state.train, "standard", test);
     const rnd = cell(state.train, "randomized", test);
     const summary = `Standard AUROC ${f3(std.auroc.mean)}; policy-randomized AUROC ${f3(rnd.auroc.mean)}.`;
@@ -122,8 +168,9 @@ function rocPanels() {
       }
     });
     charts.push(svg);
-    return h("div", { class: "panel" }, h("h3", {}, `Tested at ${SHORT[test]}${test === state.train ? " (held-out, in-site)" : ""}`), svg);
+    return h("div", { class: "panel" }, h("h3", {}, testSite ? "ROC curves" : `Tested at ${SHORT[test]}${test === state.train ? " (held-out, in-site)" : ""}`), svg);
   });
+  if (testSite) return { panel: panels[0], svg: charts[0] };
   bindPanelKeys(charts);
   return h("section", { "aria-labelledby": "r-head" },
     h("h2", { id: "r-head" }, `ROC curves, trained at ${SITE_LABEL[state.train]}`),
@@ -133,16 +180,17 @@ function rocPanels() {
 }
 
 const MIN_BIN = 30;
-function calibrationPanels() {
+function calibrationPanels(testSite) {
   const shown = (c) => c.calibration.filter((b) => b.count >= MIN_BIN);
   const values = sites().flatMap((t) => study.methods.flatMap((m) => shown(cell(state.train, m, t)).flatMap((b) => [b.mean_prediction, b.observed_rate])));
   const peak = values.length ? Math.max(...values) : 0.5;
   const max = Math.min(1, Math.max(0.2, Math.ceil(peak * 10) / 10 + 0.1));
   const charts = [];
-  const panels = sites().map((test) => {
+  const panels = (testSite ? [testSite] : sites()).map((test) => {
     const std = cell(state.train, "standard", test);
     const rnd = cell(state.train, "randomized", test);
     const summary = `Standard ECE ${f3(std.ece.mean)}; policy-randomized ECE ${f3(rnd.ece.mean)}.`;
+    const empty = shown(std).length === 0 && shown(rnd).length === 0;
     const svg = unitPlot(`Reliability diagram tested at ${SHORT[test]}: ${summary}`, summary, "mean predicted risk", "observed event rate", (node, X, Y) => {
       for (const m of study.methods) {
         const c = cell(state.train, m, test);
@@ -161,8 +209,10 @@ function calibrationPanels() {
       }
     }, max);
     charts.push(svg);
-    return h("div", { class: "panel" }, h("h3", {}, `Tested at ${SHORT[test]}`), svg);
+    return h("div", { class: "panel" }, h("h3", {}, testSite ? "Calibration" : `Tested at ${SHORT[test]}`),
+      empty ? h("p", { class: "caption" }, `No probability bins contain at least ${MIN_BIN} pooled predictions.`) : null, svg);
   });
+  if (testSite) return { panel: panels[0], svg: charts[0] };
   bindPanelKeys(charts);
   return h("section", { "aria-labelledby": "c-head" },
     h("h2", { id: "c-head" }, `Calibration, trained at ${SITE_LABEL[state.train]}`),
@@ -177,8 +227,8 @@ function intervalPlot(key, title) {
   const lo = Math.min(...vals), hi = Math.max(...vals), span = hi - lo || 1;
   const w = 460, rowH = 22, pad = { l: 150, r: 16, t: 8, b: 30 }, ht = pad.t + rows.length * rowH + pad.b;
   const X = (v) => pad.l + ((v - lo) / span) * (w - pad.l - pad.r);
-  const summary = rows.map((r) => `${SHORT[r.train]} ${r.method} ${sgn(r[key].mean)}`).join("; ");
-  const svg = s("svg", { viewBox: `0 0 ${w} ${ht}`, role: "img", "aria-label": `${title}: ${summary}`, tabindex: "0" }, s("desc", {}, summary));
+  const summary = rows.map((r) => `${SHORT[r.train]}, ${METHOD_LABEL[r.method]}: ${sgn(r[key].mean)}, ${ci(r[key])}`).join(". ");
+  const svg = s("svg", { viewBox: `0 0 ${w} ${ht}`, role: "img", "aria-label": title, tabindex: "0" }, s("desc", {}, summary));
   svg.append(s("line", { x1: X(0), y1: pad.t, x2: X(0), y2: ht - pad.b, stroke: "var(--muted)", "stroke-dasharray": "2 3" }));
   rows.forEach((r, i) => {
     const y = pad.t + i * rowH + rowH / 2;

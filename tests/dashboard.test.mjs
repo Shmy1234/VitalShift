@@ -162,9 +162,33 @@ test('missing cells, empty explorer patients, and sparse calibration bins degrad
   }
   const page = loadDashboard(edge);
   assert.match(page.document.getElementById('app').textContent, /No example patient timelines/);
+  assert.match(page.document.getElementById('app').textContent, /No probability bins contain at least 30 pooled predictions/);
   const svgs = page.byTag('svg');
   assert.ok(svgs.length > 0);
   assert.ok(svgs.every((svg) => !String(svg.getAttribute('viewBox') || '').includes('NaN')));
+});
+
+test('matrix curve inspector opens for a cell, syncs URL, and restores focus on close or Escape', () => {
+  const page = loadDashboard(sampleStudy());
+  const inspect = page.all().find(
+    (node) => node.tagName === 'button' && node.getAttribute('aria-label') === 'Inspect curves: A escalation to B routine dense',
+  );
+  assert.ok(inspect);
+  inspect.click();
+  assert.equal(page.document.activeElement?.getAttribute('id'), 'matrix-inspector-head');
+  assert.match(page.location.hash, /test=routine_dense/);
+  const inspector = page.all().find((node) => node.getAttribute('class') === 'matrix-inspector');
+  assert.ok(inspector);
+  assert.match(inspector.textContent, /Train A escalation · test B routine dense/);
+  inspector.keydown('Escape');
+  assert.equal(page.document.getElementById('matrix-inspector-head'), undefined);
+  assert.equal(page.document.activeElement?.getAttribute('id'), 'interval-0-1');
+
+  const restored = loadDashboard(sampleStudy(), '#train=routine_dense&metric=ece&test=routine_sparse');
+  assert.ok(restored.document.getElementById('matrix-inspector-head'));
+  restored.button('Close inspector').click();
+  assert.equal(restored.document.getElementById('matrix-inspector-head'), undefined);
+  assert.equal(restored.document.activeElement?.getAttribute('id'), 'interval-1-2');
 });
 
 test('keyboard navigation moves focus across segmented controls, matrix cells, and chart panels', () => {
@@ -230,10 +254,10 @@ test('matrix, ROC, calibration, and shift visualizations reflect study data fait
   const page = loadDashboard(study);
   const rows = page.byTag('tr').slice(1);
   assert.equal(rows.length, 3);
-  assert.equal(rows[0].getAttribute('aria-current'), 'row');
+  assert.equal(rows[0].getAttribute('aria-current'), 'true');
   assert.equal(rows[0].getAttribute('class'), 'active-row');
   assert.match(rows[0].textContent, /0\.712/);
-  const diagCells = page.byTag('td').filter((td) => td.getAttribute('class') === 'diag');
+  const diagCells = page.byTag('td').filter((td) => String(td.getAttribute('class') || '').includes('diag'));
   assert.equal(diagCells.length, 3);
 
   page.button('ECE').click();
