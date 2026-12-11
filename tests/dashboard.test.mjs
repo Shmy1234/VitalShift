@@ -135,3 +135,88 @@ test('missing cells, empty explorer patients, and sparse calibration bins degrad
   assert.ok(svgs.length > 0);
   assert.ok(svgs.every((svg) => !String(svg.getAttribute('viewBox') || '').includes('NaN')));
 });
+
+test('keyboard navigation moves focus across segmented controls, matrix cells, and chart panels', () => {
+  const page = loadDashboard(sampleStudy());
+  const siteButtons = page.group('Training site').children;
+  siteButtons[0].focus();
+  const right = siteButtons[0].keydown('ArrowRight');
+  assert.equal(right.defaultPrevented, true);
+  assert.equal(page.document.activeElement, siteButtons[1]);
+  siteButtons[1].keydown('End');
+  assert.equal(page.document.activeElement, siteButtons[2]);
+  siteButtons[2].keydown('Home');
+  assert.equal(page.document.activeElement, siteButtons[0]);
+
+  const summaries = page.byTag('summary');
+  assert.equal(summaries.length, 9);
+  summaries[0].focus();
+  summaries[0].keydown('ArrowRight');
+  assert.equal(page.document.activeElement, summaries[1]);
+  summaries[1].keydown('ArrowDown');
+  assert.equal(page.document.activeElement, summaries[4]);
+  summaries[4].keydown('ArrowUp');
+  assert.equal(page.document.activeElement, summaries[1]);
+  summaries[1].keydown('ArrowLeft');
+  assert.equal(page.document.activeElement, summaries[0]);
+
+  const rocCharts = page.byTag('svg').filter((svg) => String(svg.getAttribute('aria-label') || '').startsWith('ROC curves'));
+  assert.equal(rocCharts.length, 3);
+  rocCharts[0].focus();
+  rocCharts[0].keydown('ArrowRight');
+  assert.equal(page.document.activeElement, rocCharts[1]);
+  rocCharts[1].keydown('ArrowLeft');
+  assert.equal(page.document.activeElement, rocCharts[0]);
+});
+
+test('accessibility roles, captions, headers, and descriptions are present', () => {
+  const page = loadDashboard(sampleStudy());
+  const sections = page.byTag('section');
+  assert.ok(sections.length >= 6);
+  for (const section of sections) {
+    const headingId = section.getAttribute('aria-labelledby');
+    assert.ok(headingId, 'section should reference heading via aria-labelledby');
+    assert.ok(page.document.getElementById(headingId), `missing heading ${headingId}`);
+  }
+  const headers = page.byTag('th');
+  assert.ok(headers.every((th) => ['col', 'row'].includes(th.getAttribute('scope'))));
+  assert.equal(page.byTag('caption').length, 1);
+  assert.equal(page.byTag('caption')[0].getAttribute('class'), 'sr');
+  const chartSvgs = page.byTag('svg').filter((svg) => svg.getAttribute('role') === 'img');
+  assert.equal(chartSvgs.length, 10);
+  for (const svg of chartSvgs) {
+    assert.equal(svg.getAttribute('tabindex'), '0');
+    assert.ok(svg.getAttribute('aria-label'));
+    assert.ok(svg.children.some((child) => child.tagName === 'desc'));
+  }
+});
+
+test('matrix, ROC, calibration, and shift visualizations reflect study data faithfully', () => {
+  const study = sampleStudy();
+  const target = study.cells.find((c) => c.train === 'escalation' && c.method === 'standard' && c.test === 'routine_dense');
+  target.auroc = { mean: 0.712, low: 0.68, high: 0.744 };
+  target.ece = { mean: 0.089, low: 0.07, high: 0.108 };
+  const page = loadDashboard(study);
+  const rows = page.byTag('tr').slice(1);
+  assert.equal(rows.length, 3);
+  assert.equal(rows[0].getAttribute('aria-current'), 'row');
+  assert.equal(rows[0].getAttribute('class'), 'active-row');
+  assert.match(rows[0].textContent, /0\.712/);
+  const diagCells = page.byTag('td').filter((td) => td.getAttribute('class') === 'diag');
+  assert.equal(diagCells.length, 3);
+
+  page.button('ECE').click();
+  assert.match(page.byTag('table')[0].textContent, /0\.089/);
+
+  const rocCharts = page.byTag('svg').filter((svg) => String(svg.getAttribute('aria-label') || '').startsWith('ROC curves'));
+  const polylines = rocCharts[0].children.filter((node) => node.tagName === 'polyline');
+  assert.equal(polylines.length, 2);
+  for (const line of polylines) {
+    assert.equal(line.getAttribute('points').split(' ').length, study.roc_grid.length);
+  }
+  const shiftCharts = page.byTag('svg').filter((svg) => String(svg.getAttribute('aria-label') || '').includes('at other sites'));
+  assert.equal(shiftCharts.length, 2);
+  const foot = page.document.getElementById('foot').textContent;
+  assert.match(foot, /Synthetic data only/);
+  assert.match(foot, /Seeds 10 to 11/);
+});
