@@ -11,6 +11,11 @@ def test_render_dashboard_inlines_data_safely() -> None:
     assert PLACEHOLDER not in page
     assert "</script><b>" not in page
     assert '"label": "simulated"' in page
+    assert "__STYLES_HTML__" not in page
+    assert "__RESULTS_JS__" not in page
+    assert "__EXPLORER_JS__" not in page
+    assert "<style>" in page
+    assert "function timelines()" in page
 
 
 def test_demo_writes_study_and_page(tmp_path: Path) -> None:

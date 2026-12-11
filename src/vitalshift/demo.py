@@ -19,7 +19,14 @@ DEFAULT_CONFIG = ExperimentConfig()
 
 def render_dashboard(study: dict[str, Any]) -> str:
     payload = json.dumps(study, sort_keys=True).replace("</", "<\\/")
-    return TEMPLATE.read_text(encoding="utf-8").replace(PLACEHOLDER, payload)
+    page = TEMPLATE.read_text(encoding="utf-8")
+    for marker, name in (
+        ("__STYLES_HTML__", "styles.html"),
+        ("__RESULTS_JS__", "results.html"),
+        ("__EXPLORER_JS__", "explorer.html"),
+    ):
+        page = page.replace(marker, (TEMPLATE.parent / name).read_text(encoding="utf-8"))
+    return page.replace(PLACEHOLDER, payload)
 
 
 def _parser() -> argparse.ArgumentParser:
