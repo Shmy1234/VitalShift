@@ -13,21 +13,37 @@ function sliders() {
   const [rlo, rhi] = study.explorer.rate_range;
   const [ilo, ihi] = study.explorer.informativeness_range;
   const presetButtons = [];
-  const slider = (id, label, value, min, max, onInput) => {
+  const slider = (id, label, unit, value, min, max, onInput) => {
     const readout = h("span", { class: "mono" }, value.toFixed(2));
-    return h("div", { class: "slider" },
-      h("label", { for: id }, h("span", {}, label), readout),
-      h("input", { id, type: "range", min, max, step: 0.01, value, on: { input: (e) => {
+    const input = h("input", {
+      id,
+      type: "range",
+      min,
+      max,
+      step: 0.01,
+      value,
+      "aria-valuetext": `${value.toFixed(2)} ${unit}`,
+      on: { input: (e) => {
         const x = Number(e.target.value);
         onInput(x);
         readout.textContent = x.toFixed(2);
+        e.target.setAttribute("aria-valuetext", `${x.toFixed(2)} ${unit}`);
         state.preset = "custom";
         for (const b of presetButtons) b.setAttribute("aria-pressed", "false");
         drawPlots();
-      } } }));
+      } }
+    });
+    return h("div", { class: "slider" },
+      h("label", { for: id }, h("span", {}, label), readout),
+      input);
   };
-  const presets = sites().map((name) => {
-    const node = button(`preset:${name}`, SHORT[name], () => { setPreset(name); renderExplorer(); }, state.preset === name);
+  const presets = sites().map((name, index) => {
+    const node = button(`preset:${name}`, SHORT[name], () => {
+      setPreset(name);
+      renderExplorer();
+      announce(`Applied ${SITE_LABEL[name]} policy preset`);
+    }, state.preset === name);
+    node.addEventListener("keydown", (event) => handleGroupKey(event, presetButtons, index));
     presetButtons.push(node);
     return node;
   });
@@ -37,12 +53,13 @@ function sliders() {
     state.policy = { base_rates: [0, 1, 2].map(() => rlo + r() * (rhi - rlo)), informativeness: ilo + r() * (ihi - ilo) };
     state.preset = "custom";
     renderExplorer();
+    announce(`Drew randomized training policy ${state.drawn}`);
   };
   return h("div", {},
     h("div", { class: "seg", role: "group", "aria-label": "Policy preset", style: "margin-bottom:8px" }, presets),
     button("draw-policy", "Draw a randomized-training policy", drawPolicy),
-    p.base_rates.map((v, i) => slider(`rate${i}`, `Base rate, ${SIGNALS[i]} (per hour)`, v, rlo, rhi, (x) => { p.base_rates[i] = x; })),
-    slider("inf", "Informativeness (sicker means measured more)", p.informativeness, ilo, ihi, (x) => { p.informativeness = x; }),
+    p.base_rates.map((v, i) => slider(`rate${i}`, `Base rate, ${SIGNALS[i]} (per hour)`, "per hour", v, rlo, rhi, (x) => { p.base_rates[i] = x; })),
+    slider("inf", "Informativeness (sicker means measured more)", "severity slope", p.informativeness, ilo, ihi, (x) => { p.informativeness = x; }),
     h("p", { class: "cap" }, `Randomized training draws base rates in [${rlo}, ${rhi}] and informativeness in [${ilo}, ${ihi}] for every copy of the training patients.`));
 }
 
@@ -52,7 +69,8 @@ function rateCurves() {
   const lo = -2, hi = 3;
   const X = (v) => pad.l + ((v - lo) / (hi - lo)) * (w - pad.l - pad.r);
   const Y = (v) => ht - pad.b - v * (ht - pad.t - pad.b);
-  const svg = s("svg", { viewBox: `0 0 ${w} ${ht}`, role: "img", "aria-label": "Measurement probability by latent severity" });
+  const summary = `Base rates ${p.base_rates.map((r) => r.toFixed(2)).join(", ")}; informativeness ${p.informativeness.toFixed(2)}.`;
+  const svg = s("svg", { viewBox: `0 0 ${w} ${ht}`, role: "img", "aria-label": `Measurement probability by latent severity: ${summary}`, tabindex: "0" }, s("desc", {}, summary));
   for (const t of [0, 0.5, 1]) { svg.append(s("line", { x1: pad.l, y1: Y(t), x2: w - pad.r, y2: Y(t), stroke: "var(--grid)" })); svg.append(s("text", { x: pad.l - 5, y: Y(t) + 3, "text-anchor": "end" }, t.toFixed(1))); }
   for (const t of [-2, -1, 0, 1, 2, 3]) svg.append(s("text", { x: X(t), y: ht - pad.b + 13, "text-anchor": "middle" }, t));
   svg.append(s("text", { x: (pad.l + w) / 2, y: ht - 3, "text-anchor": "middle" }, "latent severity (hidden)"));
@@ -69,12 +87,15 @@ function rateCurves() {
 
 function timelines() {
   const p = state.policy;
-  const patients = study.explorer.patients;
+  const patients = study.explorer.patients || [];
+  if (!patients.length || !patients[0].latent || !patients[0].latent.length) {
+    return [h("p", { class: "cap" }, "No example patient timelines in this study.")];
+  }
   const steps = patients[0].latent.length;
   const w = 640, rowH = 54, pad = { l: 64, r: 8, t: 6, b: 24 }, ht = pad.t + patients.length * rowH + pad.b;
-  const X = (t) => pad.l + (t / (steps - 1)) * (w - pad.l - pad.r);
+  const X = (t) => pad.l + (steps > 1 ? (t / (steps - 1)) : 0) * (w - pad.l - pad.r);
   const rand = mulberry(state.draw * 7919);
-  const svg = s("svg", { viewBox: `0 0 ${w} ${ht}`, role: "img", "aria-label": "Example patients: hidden severity and when each signal is measured" });
+  const svg = s("svg", { viewBox: `0 0 ${w} ${ht}`, role: "img", "aria-label": "Example patients: hidden severity and when each signal is measured", tabindex: "0" });
   let near = 0, nearHours = 0, far = 0, farHours = 0;
   patients.forEach((pt, row) => {
     const top = pad.t + row * rowH;
@@ -93,9 +114,13 @@ function timelines() {
       }
     }
   });
-  for (const t of [0, 12, 24, 36, 47]) svg.append(s("text", { x: X(t), y: ht - 8, "text-anchor": "middle" }, `h${t}`));
+  for (const t of [0, 12, 24, 36, Math.max(0, steps - 1)]) svg.append(s("text", { x: X(t), y: ht - 8, "text-anchor": "middle" }, `h${t}`));
   const total = nearHours + farHours;
-  const stat = h("p", { class: "cap mono" }, `Illustrative draw on ${patients.length} synthetic patients: ${near + far} of ${total} signal-hours measured (${((100 * (near + far)) / total).toFixed(0)}%).`);
+  const pct = total ? ((100 * (near + far)) / total).toFixed(0) : "0";
+  const split = nearHours && farHours ? ` Pre-onset 6h window: ${((100 * near) / nearHours).toFixed(0)}% vs other hours: ${((100 * far) / farHours).toFixed(0)}%.` : "";
+  const text = `Illustrative draw on ${patients.length} synthetic patients: ${near + far} of ${total} signal-hours measured (${pct}%).${split}`;
+  svg.append(s("desc", {}, text));
+  const stat = h("p", { class: "cap mono" }, text);
   return [svg, stat];
 }
 
@@ -109,13 +134,21 @@ let plotsHost = null;
 
 function drawPlots() {
   withFocus(() => {
+    const curves = rateCurves();
+    const timelineNodes = timelines();
+    const explorerCharts = [curves, ...timelineNodes.filter((n) => n.tagName === "svg")];
+    bindPanelKeys(explorerCharts);
     plotsHost.replaceChildren(
       h("h3", { style: "font-size:13px;margin:0 0 4px" }, "Probability a signal is measured in a given hour"),
-      rateCurves(),
+      curves,
       h("div", { style: "display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:12px;flex-wrap:wrap" },
         h("h3", { style: "font-size:13px;margin:0" }, "Same patients, this policy: grey line is hidden severity, ticks are measurements of signals 1 to 3"),
-        button("redraw", "Redraw measurements", () => { state.draw++; drawPlots(); })),
-      timelines());
+        button("redraw", "Redraw measurements", () => {
+          state.draw++;
+          drawPlots();
+          announce(`Redrew explorer measurements, draw ${state.draw}`);
+        })),
+      timelineNodes);
   });
 }
 
