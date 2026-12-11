@@ -59,3 +59,164 @@ test('confidence intervals are available through a keyboard disclosure', () => {
   assert.ok(details.length >= 9);
   assert.match(details[0].textContent, /95% CI/);
 });
+
+test('theme toggle switches dark and light modes and persists to storage', () => {
+  const page = loadDashboard(sampleStudy());
+  const toggle = page.document.getElementById('theme');
+  assert.equal(page.document.documentElement.getAttribute('data-theme'), 'dark');
+  assert.equal(toggle.textContent, 'Light');
+  assert.equal(toggle.getAttribute('aria-pressed'), 'false');
+  toggle.click();
+  assert.equal(page.document.documentElement.getAttribute('data-theme'), 'light');
+  assert.equal(toggle.textContent, 'Dark');
+  assert.equal(toggle.getAttribute('aria-pressed'), 'true');
+  assert.equal(page.storage.get('vitalshift-theme'), 'light');
+  assert.match(page.document.getElementById('status').textContent, /light theme/);
+  toggle.click();
+  assert.equal(page.document.documentElement.getAttribute('data-theme'), 'dark');
+  assert.equal(page.storage.get('vitalshift-theme'), 'dark');
+});
+
+test('saved theme and URL theme parameter initialize theme mode', () => {
+  const restored = loadDashboard(sampleStudy(), { storage: { 'vitalshift-theme': 'light' } });
+  assert.equal(restored.document.documentElement.getAttribute('data-theme'), 'light');
+  const hashTheme = loadDashboard(sampleStudy(), '#theme=light&train=routine_sparse');
+  assert.equal(hashTheme.document.documentElement.getAttribute('data-theme'), 'light');
+  assert.equal(hashTheme.storage.get('vitalshift-theme'), undefined);
+});
+
+test('URL hash ignores invalid parameters and responds to hashchange', () => {
+  const page = loadDashboard(sampleStudy(), '#train=unknown&metric=bogus');
+  const selected = page.group('Training site').children.find((n) => n.getAttribute('aria-pressed') === 'true');
+  assert.equal(selected.textContent, 'Site A: escalation');
+  assert.equal(page.button('AUROC').getAttribute('aria-pressed'), 'true');
+  page.triggerHashChange('#train=routine_sparse&metric=ece');
+  const updated = page.group('Training site').children.find((n) => n.getAttribute('aria-pressed') === 'true');
+  assert.equal(updated.textContent, 'Site C: routine sparse');
+  assert.equal(page.button('ECE').getAttribute('aria-pressed'), 'true');
+  assert.match(page.location.hash, /train=routine_sparse/);
+  assert.match(page.location.hash, /metric=ece/);
+});
+
+test('policy presets, sliders, and redraw measurements update explorer state cleanly', () => {
+  const study = sampleStudy();
+  study.explorer.sites.routine_dense = { base_rates: [0.5, 0.4, 0.3], informativeness: 0 };
+  const page = loadDashboard(study);
+  const presetGroup = page.group('Policy preset');
+  presetGroup.children[1].focus();
+  presetGroup.children[1].click();
+  assert.equal(page.document.getElementById('rate0').value, '0.5');
+  assert.equal(page.document.getElementById('inf').value, '0');
+  assert.equal(page.document.activeElement?.textContent, 'B routine dense');
+  const slider = page.document.getElementById('inf');
+  slider.value = '1.75';
+  slider.dispatch('input');
+  assert.equal(slider.getAttribute('aria-valuetext'), '1.75 severity slope');
+  assert.ok(page.group('Policy preset').children.every((btn) => btn.getAttribute('aria-pressed') === 'false'));
+  const redraw = page.button('Redraw measurements');
+  redraw.focus();
+  redraw.click();
+  assert.equal(page.document.activeElement?.textContent, 'Redraw measurements');
+  assert.match(page.document.getElementById('status').textContent, /draw 2/);
+});
+
+test('missing cells, empty explorer patients, and sparse calibration bins degrade gracefully', () => {
+  const missingCells = loadDashboard({ label: 'simulated' });
+  assert.match(missingCells.document.getElementById('app').textContent, /No study results yet/);
+
+  const edge = sampleStudy();
+  edge.explorer.patients = [];
+  for (const cell of edge.cells) {
+    cell.calibration = [{ count: 5, mean_prediction: 0.2, observed_rate: 0.1 }];
+  }
+  const page = loadDashboard(edge);
+  assert.match(page.document.getElementById('app').textContent, /No example patient timelines/);
+  const svgs = page.byTag('svg');
+  assert.ok(svgs.length > 0);
+  assert.ok(svgs.every((svg) => !String(svg.getAttribute('viewBox') || '').includes('NaN')));
+});
+
+test('keyboard navigation moves focus across segmented controls, matrix cells, and chart panels', () => {
+  const page = loadDashboard(sampleStudy());
+  const siteButtons = page.group('Training site').children;
+  siteButtons[0].focus();
+  const right = siteButtons[0].keydown('ArrowRight');
+  assert.equal(right.defaultPrevented, true);
+  assert.equal(page.document.activeElement, siteButtons[1]);
+  siteButtons[1].keydown('End');
+  assert.equal(page.document.activeElement, siteButtons[2]);
+  siteButtons[2].keydown('Home');
+  assert.equal(page.document.activeElement, siteButtons[0]);
+
+  const summaries = page.byTag('summary');
+  assert.equal(summaries.length, 9);
+  summaries[0].focus();
+  summaries[0].keydown('ArrowRight');
+  assert.equal(page.document.activeElement, summaries[1]);
+  summaries[1].keydown('ArrowDown');
+  assert.equal(page.document.activeElement, summaries[4]);
+  summaries[4].keydown('ArrowUp');
+  assert.equal(page.document.activeElement, summaries[1]);
+  summaries[1].keydown('ArrowLeft');
+  assert.equal(page.document.activeElement, summaries[0]);
+
+  const rocCharts = page.byTag('svg').filter((svg) => String(svg.getAttribute('aria-label') || '').startsWith('ROC curves'));
+  assert.equal(rocCharts.length, 3);
+  rocCharts[0].focus();
+  rocCharts[0].keydown('ArrowRight');
+  assert.equal(page.document.activeElement, rocCharts[1]);
+  rocCharts[1].keydown('ArrowLeft');
+  assert.equal(page.document.activeElement, rocCharts[0]);
+});
+
+test('accessibility roles, captions, headers, and descriptions are present', () => {
+  const page = loadDashboard(sampleStudy());
+  const sections = page.byTag('section');
+  assert.ok(sections.length >= 6);
+  for (const section of sections) {
+    const headingId = section.getAttribute('aria-labelledby');
+    assert.ok(headingId, 'section should reference heading via aria-labelledby');
+    assert.ok(page.document.getElementById(headingId), `missing heading ${headingId}`);
+  }
+  const headers = page.byTag('th');
+  assert.ok(headers.every((th) => ['col', 'row'].includes(th.getAttribute('scope'))));
+  assert.equal(page.byTag('caption').length, 1);
+  assert.equal(page.byTag('caption')[0].getAttribute('class'), 'sr');
+  const chartSvgs = page.byTag('svg').filter((svg) => svg.getAttribute('role') === 'img');
+  assert.equal(chartSvgs.length, 10);
+  for (const svg of chartSvgs) {
+    assert.equal(svg.getAttribute('tabindex'), '0');
+    assert.ok(svg.getAttribute('aria-label'));
+    assert.ok(svg.children.some((child) => child.tagName === 'desc'));
+  }
+});
+
+test('matrix, ROC, calibration, and shift visualizations reflect study data faithfully', () => {
+  const study = sampleStudy();
+  const target = study.cells.find((c) => c.train === 'escalation' && c.method === 'standard' && c.test === 'routine_dense');
+  target.auroc = { mean: 0.712, low: 0.68, high: 0.744 };
+  target.ece = { mean: 0.089, low: 0.07, high: 0.108 };
+  const page = loadDashboard(study);
+  const rows = page.byTag('tr').slice(1);
+  assert.equal(rows.length, 3);
+  assert.equal(rows[0].getAttribute('aria-current'), 'row');
+  assert.equal(rows[0].getAttribute('class'), 'active-row');
+  assert.match(rows[0].textContent, /0\.712/);
+  const diagCells = page.byTag('td').filter((td) => td.getAttribute('class') === 'diag');
+  assert.equal(diagCells.length, 3);
+
+  page.button('ECE').click();
+  assert.match(page.byTag('table')[0].textContent, /0\.089/);
+
+  const rocCharts = page.byTag('svg').filter((svg) => String(svg.getAttribute('aria-label') || '').startsWith('ROC curves'));
+  const polylines = rocCharts[0].children.filter((node) => node.tagName === 'polyline');
+  assert.equal(polylines.length, 2);
+  for (const line of polylines) {
+    assert.equal(line.getAttribute('points').split(' ').length, study.roc_grid.length);
+  }
+  const shiftCharts = page.byTag('svg').filter((svg) => String(svg.getAttribute('aria-label') || '').includes('at other sites'));
+  assert.equal(shiftCharts.length, 2);
+  const foot = page.document.getElementById('foot').textContent;
+  assert.match(foot, /Synthetic data only/);
+  assert.match(foot, /Seeds 10 to 11/);
+});

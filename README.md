@@ -4,7 +4,7 @@ Does an early-warning model learn physiology, or the measurement habits of the h
 
 Research use only. Every number below comes from synthetic patients; none is clinical evidence.
 
-[screenshot: results dashboard, cross-site matrix and ROC small multiples, dark mode]
+![VitalShift results dashboard showing cross-site matrix and ROC small multiples in dark mode](docs/images/dashboard-dark.png)
 
 ## Problem
 
@@ -64,6 +64,14 @@ What this shows and does not show:
 - Site C has the weakest in-site AUROC (0.584 standard) because few measurements carry little information, so its "drop" is negative: other sites are easier for it, which is lost information rather than a learned shortcut.
 - Absolute signal is weak (in-site AUROC 0.58 to 0.68), the sites and task are placeholders, and the model is a logistic regression. These results say nothing about real hospitals.
 
+## Dashboard views
+
+The static dashboard supports dark and light themes, URL hash state (`#train=...&metric=...`), keyboard navigation across segmented controls, matrix cells and chart panels, and responsive layouts verified at 1280px desktop and 375px mobile with zero horizontal overflow.
+
+| Light mode (1280px desktop) | Mobile layout (375px dark) |
+|---|---|
+| ![VitalShift results dashboard in light mode](docs/images/dashboard-light.png) | ![VitalShift results dashboard on 375px mobile viewport](docs/images/dashboard-mobile.png) |
+
 ## Limitations
 
 - Synthetic physiology and three hand-picked policies; no real or restricted data.
@@ -73,4 +81,4 @@ What this shows and does not show:
 
 ## Status
 
-v1: simulator, evaluation, cross-site study and dashboard. See `PROGRESS.md` for what is verified and what is not.
+v2 polish: simulator, evaluation, cross-site study, accessible dark/light/mobile dashboard, expanded Python and Node test suites, and rendered dashboard screenshots. See `PROGRESS.md` for what is verified and what is not.

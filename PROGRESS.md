@@ -1,33 +1,37 @@
 # PROGRESS (rewrite each session; newest state only; under 60 lines)
 
 ## Current goal
-v1 finish on branch `agent/v1-finish` (from merged base): cross-site shift study, results dashboard, one-command demo, recruiter README. Awaiting owner review.
+v2 polish pass on branch `agent/v2-polish` (from `origin/main`): accessible dark/light/mobile dashboard, expanded Node and Python test suites, regenerated demo with real rendered screenshots in README.
 
-## Done (verified locally: `./verify --fast` PASS, 38 Python tests, Python 3.11.9, Windows)
-- Base from PR #4: synthetic simulator, per-site observation policies, leakage-safe features, patient-level splits, logistic regression, AUROC/ECE, bootstrap intervals, CLI.
-- `experiment.evaluate_trial(seed, train_site, config)` now returns scored predictions for any training site; `run_trial` reuses it (same results as before).
-- `curves` and `study`: every train site x test site x method (standard, policy-randomized) over 10 seeds with intervals, ROC and reliability curves, shift summary, paired mitigation effect, explorer inputs.
-- `demo` and `web/dashboard.html`: `python -m vitalshift.demo --open` writes `artifacts/demo/study.json` and a self-contained `index.html` (dark-first, light toggle, accent #2DD4BF): headline tiles, cross-site matrix (AUROC/ECE), ROC small multiples, calibration plots, shift summary, observation-policy explorer. Template split into `web/{dashboard,styles,results,explorer}.html`. Checked by eye in the in-app browser (desktop, dark and light); no console errors. Interaction tests: `node --test tests/dashboard.test.mjs` (7 pass: focus kept on slider and button updates, URL hash restores site and metric, empty and error states, seeded policy draw, keyboard CI disclosure); not wired into `./verify` (no package.json).
-- README rewritten with a results table; `docs/architecture.md` updated.
-- `pyproject.toml` changed once: package-data for `web/*.html` (protected, own commit).
+## Done (verified locally on Windows: Python 3.11.9, Node v26.13.1, Chrome 158.0.8127.108)
+- Dashboard polish (`src/vitalshift/web/{dashboard,styles,results,explorer}.html`):
+  - Refined dark and light theme tokens for WCAG AA contrast (adjusted light `--accent` `#0d6861`, light `--standard` `#9a4406`, muted ink and subtle matrix tint).
+  - Hardened 375px mobile and 1280px desktop layouts (`minmax(min(..., 100%), 1fr)`, `min-width: 0`, scrollable matrix region, native disclosure markers); verified in headless Chrome CDP with zero horizontal overflow (`scrollWidth == innerWidth` at 1280px dark/light and 375px mobile) and zero console errors.
+  - Added landmarks (`<main>`, `<footer>`), skip link, `aria-live="polite"` status announcements, `hashchange` handling, optional `#theme=` hash support, `aria-valuetext` on sliders, active training-site row highlight, SVG `<desc>` summaries, and keyboard arrow/Home/End navigation across segmented groups, matrix cells, and chart panels.
+- Node dashboard tests (`tests/dashboard.test.mjs`, `tests/dashboard-harness.mjs`): expanded from 7 to 15 passing tests (`node --test tests/dashboard.test.mjs`) covering theme toggle & storage persistence, URL hash roundtrip & `hashchange`, all explorer controls, empty/error/sparse states, ARIA semantics, keyboard navigation, and matrix/ROC/calibration/shift data integrity.
+- Python test suite (`tests/`): expanded from 38 to 76 passing tests (`pytest -q`) covering synthetic physiology/policy/site properties, leakage-safe feature boundaries, patient-level split invariants, AUROC/ECE/bootstrap properties, ROC/reliability curves, study aggregation, logistic predictor, and CLI/demo/settings edge cases.
+- Demo & README screenshots: regenerated `artifacts/demo/{study.json,index.html}` via `python -m vitalshift.demo` (4.77 s measured for 10 seeds, seed 1234), captured real 2x headless Chrome screenshots into `docs/images/dashboard-{dark,light,mobile}.png`, replaced README screenshot placeholder, and verified every README number against `study.json`.
+- Zero protected paths edited.
+
+## Verification results
+- `bash ./verify --fast`: PASS (`docs`, `hygiene`, `py-format`, `py-lint`, `py-types` across 27 files, `py-tests` 76 passed).
+- `node --test tests/dashboard.test.mjs`: PASS (15 passed, 0 failed).
+- `scripts/guard.py docs`, `hygiene`, `diff --base origin/main`, `commits --base origin/main`: PASS.
+- Headless Chrome CDP check: PASS (1280px dark, 1280px light, 375px mobile; `overflowX: false`, `consoleErrors: []`).
 
 ## Simulated results (seed 1234, 10 seeds; synthetic, not clinical)
-- Randomization removes AUROC drop: A +0.009 (-0.005 to 0.026), B +0.037 (0.003 to 0.072), C +0.057 (0.013 to 0.111). ECE rise removed: A +0.008, B +0.050, C +0.057.
-- Site C "drop" is negative because its in-site model is the weakest (information loss).
+- Paired AUROC drop removed by randomization: A +0.009 (-0.005 to 0.026), B +0.037 (0.003 to 0.072), C +0.057 (0.013 to 0.111).
+- Paired ECE rise removed by randomization: A +0.008 (0.001 to 0.016), B +0.050 (0.013 to 0.113), C +0.057 (0.025 to 0.091).
+- In-site standard AUROC: A 0.666, B 0.678, C 0.584 (synthetic signal remains weak; not clinical evidence).
 
-## Not verified / not done
-- `./verify --full` and CI not run; no axe/Playwright accessibility check; mobile layout not inspected (emulation stayed 1024 wide), contrast not formally measured.
-- No acceptance tests in `acceptance/` (owner-owned); spec still draft.
-- No LightGBM, GRU, abstention analysis, benchmark smoke test or hosted dashboard. Dashboard is static HTML, not React.
-- Generator signal is weak (AUROC about 0.58 to 0.68); site policies are placeholders.
-- Screenshots in README are placeholders.
+## Not verified / unavailable
+- Automated axe-core / Playwright browser audit not installed in this environment (checked ARIA/focus/keyboard via Node tests and layout/console via headless Chrome CDP).
+- `./verify --full` runs `guard.py diff` against local `main` (verified directly with `--base origin/main` as well as `./verify --fast`).
+- No acceptance tests in `acceptance/` (owner-owned); spec still draft; no LightGBM/GRU baselines yet.
 
 ## Next (max 5, ordered)
-1. Owner approves `docs/spec.md`, adds acceptance tests.
-2. Strengthen the generator so the policy shortcut matters more, re-run study.
-3. LightGBM and GRU baselines (dependency approval needed).
-4. Playwright + axe check of the dashboard; take README screenshots.
-5. Host the dashboard (GitHub Pages).
-
-## Gotchas / do not
-- Never edit protected paths. Fetch of `origin` failed (private repo, wrong gh account); branch cut from the local `origin/main` ref (91ee311, PR #4 merge).
+1. Owner reviews `agent/v2-polish` and merges to `main`.
+2. Owner approves `docs/spec.md` and adds acceptance tests.
+3. Strengthen synthetic generator signal so policy shortcut is larger, then re-run study.
+4. Add LightGBM and GRU baselines (requires dependency approval).
+5. Wire dashboard Node tests into CI and host static dashboard on GitHub Pages.
