@@ -37,7 +37,7 @@ const SHORT = { escalation: "A escalation", routine_dense: "B routine dense", ro
 const METHOD_LABEL = { standard: "Standard training", randomized: "Policy-randomized training" };
 const SIGNALS = ["signal 1", "signal 2", "signal 3"];
 const app = document.getElementById("app");
-const state = { train: "escalation", metric: "auroc", policy: null, preset: "escalation", draw: 1 };
+const state = { train: "escalation", metric: "auroc", policy: null, preset: "escalation", draw: 1, drawn: 0 };
 let study;
 
 function h(tag, attrs, ...kids) {
@@ -63,9 +63,22 @@ const sites = () => Object.keys(study.explorer.sites);
 const color = (m) => (m === "randomized" ? "var(--accent)" : "var(--standard)");
 const dash = (m) => (m === "randomized" ? null : "5 4");
 
+const focusables = new Map();
+function button(key, label, onClick, pressed) {
+  const node = h("button", { type: "button", "data-focus": key, "aria-pressed": pressed === undefined ? false : String(pressed), on: { click: onClick } }, label);
+  focusables.set(key, node);
+  return node;
+}
+function withFocus(draw) {
+  const active = document.activeElement;
+  const key = active && active.getAttribute ? active.getAttribute("data-focus") : null;
+  draw();
+  const target = key ? focusables.get(key) : null;
+  if (target) target.focus();
+}
 function seg(name, options, current, onPick) {
   return h("div", { class: "seg", role: "group", "aria-label": name },
-    options.map(([value, label]) => h("button", { type: "button", "aria-pressed": String(value === current), on: { click: () => onPick(value) } }, label)));
+    options.map(([value, label]) => button(`${name}:${value}`, label, () => onPick(value), value === current)));
 }
 
 function legend() {
@@ -79,13 +92,27 @@ function legend() {
 
 __RESULTS_JS__
 __EXPLORER_JS__
+function syncUrl() {
+  const query = new URLSearchParams({ train: state.train, metric: state.metric });
+  try { history.replaceState(null, "", "#" + query.toString()); } catch (e) { }
+}
+
+function readUrl() {
+  const query = new URLSearchParams((location.hash || "").replace(/^#/, ""));
+  if (sites().includes(query.get("train"))) state.train = query.get("train");
+  if (["auroc", "ece"].includes(query.get("metric"))) state.metric = query.get("metric");
+}
+
 function render() {
   const scroll = window.scrollY;
-  app.replaceChildren(
-    h("div", { class: "toolbar" }, h("label", {}, "Training site"),
-      seg("Training site", sites().map((n) => [n, SITE_LABEL[n]]), state.train, (v) => { state.train = v; render(); })),
-    tiles(), matrix(), rocPanels(), calibrationPanels(), shiftSummary(), explorer());
-  renderExplorer();
+  withFocus(() => {
+    app.replaceChildren(
+      h("div", { class: "toolbar" }, h("label", {}, "Training site"),
+        seg("Training site", sites().map((n) => [n, SITE_LABEL[n]]), state.train, (v) => { state.train = v; render(); })),
+      tiles(), matrix(), rocPanels(), calibrationPanels(), shiftSummary(), explorer());
+    renderExplorer();
+  });
+  syncUrl();
   window.scrollTo(0, scroll);
 }
 
@@ -110,10 +137,14 @@ applyTheme(saved || "dark");
 
 try {
   study = JSON.parse(document.getElementById("study").textContent);
-  if (!study.cells || study.cells.length === 0) throw new Error("the study file has no results");
-  setPreset("escalation");
-  render();
-  footer();
+  if (!study.cells || study.cells.length === 0) {
+    app.replaceChildren(h("section", { class: "empty" }, h("h2", {}, "No study results yet"), h("p", {}, "Run python -m vitalshift.demo to generate them, then open the page it writes.")));
+  } else {
+    setPreset("escalation");
+    readUrl();
+    render();
+    footer();
+  }
 } catch (err) {
   app.replaceChildren(h("section", { class: "error", role: "alert" }, h("h2", {}, "Could not load results"), h("p", {}, `${err.message}. Regenerate them with python -m vitalshift.demo.`)));
 }

@@ -41,7 +41,7 @@ test('empty studies explain the next action without a load failure', () => {
 test('invalid embedded JSON exposes an actionable error', () => {
   const page = loadDashboard('{invalid');
   assert.match(page.document.getElementById('app').textContent, /Could not load results/);
-  assert.match(page.document.getElementById('app').textContent, /python demo.py/);
+  assert.match(page.document.getElementById('app').textContent, /python -m vitalshift\.demo/);
 });
 
 test('policy draws replay exactly from the same seed and actions', () => {

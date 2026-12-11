@@ -12,13 +12,35 @@ function sliders() {
   const p = state.policy;
   const [rlo, rhi] = study.explorer.rate_range;
   const [ilo, ihi] = study.explorer.informativeness_range;
-  const slider = (id, label, value, min, max, onInput) => h("div", { class: "slider" },
-    h("label", { for: id }, h("span", {}, label), h("span", { class: "mono" }, value.toFixed(2))),
-    h("input", { id, type: "range", min, max, step: 0.01, value, on: { input: (e) => { onInput(Number(e.target.value)); state.preset = "custom"; renderExplorer(); } } }));
+  const presetButtons = [];
+  const slider = (id, label, value, min, max, onInput) => {
+    const readout = h("span", { class: "mono" }, value.toFixed(2));
+    return h("div", { class: "slider" },
+      h("label", { for: id }, h("span", {}, label), readout),
+      h("input", { id, type: "range", min, max, step: 0.01, value, on: { input: (e) => {
+        const x = Number(e.target.value);
+        onInput(x);
+        readout.textContent = x.toFixed(2);
+        state.preset = "custom";
+        for (const b of presetButtons) b.setAttribute("aria-pressed", "false");
+        drawPlots();
+      } } }));
+  };
+  const presets = sites().map((name) => {
+    const node = button(`preset:${name}`, SHORT[name], () => { setPreset(name); renderExplorer(); }, state.preset === name);
+    presetButtons.push(node);
+    return node;
+  });
+  const drawPolicy = () => {
+    state.drawn += 1;
+    const r = mulberry(study.seeds[0] * 1000 + state.drawn);
+    state.policy = { base_rates: [0, 1, 2].map(() => rlo + r() * (rhi - rlo)), informativeness: ilo + r() * (ihi - ilo) };
+    state.preset = "custom";
+    renderExplorer();
+  };
   return h("div", {},
-    h("div", { class: "seg", role: "group", "aria-label": "Policy preset", style: "margin-bottom:8px" },
-      sites().map((name) => h("button", { type: "button", "aria-pressed": String(state.preset === name), on: { click: () => { setPreset(name); renderExplorer(); } } }, SHORT[name]))),
-    h("button", { type: "button", on: { click: () => { const r = mulberry(Date.now() & 0xffff); state.policy = { base_rates: [0, 1, 2].map(() => rlo + r() * (rhi - rlo)), informativeness: ilo + r() * (ihi - ilo) }; state.preset = "custom"; renderExplorer(); } } }, "Draw a randomized-training policy"),
+    h("div", { class: "seg", role: "group", "aria-label": "Policy preset", style: "margin-bottom:8px" }, presets),
+    button("draw-policy", "Draw a randomized-training policy", drawPolicy),
     p.base_rates.map((v, i) => slider(`rate${i}`, `Base rate, ${SIGNALS[i]} (per hour)`, v, rlo, rhi, (x) => { p.base_rates[i] = x; })),
     slider("inf", "Informativeness (sicker means measured more)", p.informativeness, ilo, ihi, (x) => { p.informativeness = x; }),
     h("p", { class: "cap" }, `Randomized training draws base rates in [${rlo}, ${rhi}] and informativeness in [${ilo}, ${ihi}] for every copy of the training patients.`));
@@ -83,17 +105,25 @@ function setPreset(name) {
   state.policy = { base_rates: [...site.base_rates], informativeness: site.informativeness };
 }
 
-function renderExplorer() {
-  const host = document.getElementById("explorer-body");
-  host.replaceChildren(
-    h("div", {}, sliders()),
-    h("div", {},
+let plotsHost = null;
+
+function drawPlots() {
+  withFocus(() => {
+    plotsHost.replaceChildren(
       h("h3", { style: "font-size:13px;margin:0 0 4px" }, "Probability a signal is measured in a given hour"),
       rateCurves(),
       h("div", { style: "display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:12px;flex-wrap:wrap" },
         h("h3", { style: "font-size:13px;margin:0" }, "Same patients, this policy: grey line is hidden severity, ticks are measurements of signals 1 to 3"),
-        h("button", { type: "button", on: { click: () => { state.draw++; renderExplorer(); } } }, "Redraw measurements")),
-      timelines()));
+        button("redraw", "Redraw measurements", () => { state.draw++; drawPlots(); })),
+      timelines());
+  });
+}
+
+function renderExplorer() {
+  const host = document.getElementById("explorer-body");
+  plotsHost = h("div", {});
+  withFocus(() => host.replaceChildren(h("div", {}, sliders()), plotsHost));
+  drawPlots();
 }
 
 function explorer() {

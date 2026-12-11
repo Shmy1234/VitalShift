@@ -50,14 +50,15 @@ function matrix() {
   const rows = all.map((train) => h("tr", {}, h("th", { scope: "row" }, SHORT[train]), all.map((test) => {
     const parts = study.methods.map((m) => {
       const c = cell(train, m, test)[state.metric];
-      return h("div", { class: "row", title: `${METHOD_LABEL[m]}: ${ci(c)}` }, h("span", {}, m === "standard" ? "std" : "rand"), h("span", {}, f3(c.mean)));
+      return h("div", { class: "row" }, h("span", {}, m === "standard" ? "std" : "rand"), h("span", {}, f3(c.mean)));
     });
+    const intervals = study.methods.map((m) => h("div", {}, `${m === "standard" ? "std" : "rand"} ${ci(cell(train, m, test)[state.metric])}`));
     const mean = cell(train, "standard", test)[state.metric].mean;
-    return h("td", { class: train === test ? "diag" : null, style: `background:${shade(mean)}` }, parts);
+    return h("td", { class: train === test ? "diag" : null, style: `background:${shade(mean)}` }, parts, h("details", {}, h("summary", {}, "interval"), intervals));
   })));
   return h("section", { "aria-labelledby": "m-head" },
     h("h2", { id: "m-head" }, "Cross-site matrix: train at one site, test at every site"),
-    h("p", { class: "cap" }, `Simulated ${isA ? "AUROC (higher is better)" : "expected calibration error, 10 equal-width bins (lower is better)"}. Dashed diagonal: held-out patients of the training site. Off-diagonal: fresh patients observed under the other site's policy. Shading follows standard training. Hover a value for its interval.`),
+    h("p", { class: "cap" }, `Simulated ${isA ? "AUROC (higher is better)" : "expected calibration error, 10 equal-width bins (lower is better)"}. Dashed diagonal: held-out patients of the training site. Off-diagonal: fresh patients observed under the other site's policy. Shading follows standard training. Open "interval" in a cell for the 95% confidence interval.`),
     h("div", { class: "toolbar", style: "margin:0 0 12px" }, h("label", {}, "Metric"), seg("Metric", [["auroc", "AUROC"], ["ece", "ECE"]], state.metric, (v) => { state.metric = v; render(); })),
     h("div", { style: "overflow-x:auto" }, h("table", {}, h("caption", { class: "sr" }, "Train site by test site"),
       h("thead", {}, h("tr", {}, h("th", { scope: "col" }, "train \\ test"), all.map((t) => h("th", { scope: "col" }, SHORT[t])))),
