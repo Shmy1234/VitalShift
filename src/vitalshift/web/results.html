@@ -32,8 +32,14 @@ function tiles() {
   const home = cell(state.train, "standard", state.train).auroc;
   const tile = (k, i, note) => h("div", { class: "tile" }, h("div", { class: "k" }, k), h("div", { class: "v" }, sgn(i.mean)), h("div", { class: "ci" }, ci(i)), note ? h("div", { class: "ci" }, note) : null);
   return h("section", { "aria-labelledby": "t-head" },
-    h("h2", { id: "t-head" }, `Trained at ${SITE_LABEL[state.train]}: what happens at the other two sites`),
+    h("h2", { id: "t-head" }, "Performance across sites"),
     h("p", { class: "cap" }, `Simulated. Mean over ${study.seeds.length} seeds with bootstrap 95% intervals. In-site held-out AUROC (standard): ${f3(home.mean)}. Drop = in-site minus other-site AUROC, averaged over the two other sites. Positive is worse.`),
+    h("div", { class: "toolbar" }, h("span", { class: "toolbar-label" }, "Training site"),
+      seg("Training site", sites().map((n) => [n, SITE_LABEL[n]]), state.train, (v) => {
+        state.train = v;
+        render();
+        announce(`Selected training site ${SITE_LABEL[v]}`);
+      })),
     h("div", { class: "tiles" },
       tile("AUROC drop, standard training", std.auroc_drop),
       tile("AUROC drop, policy-randomized", rnd.auroc_drop),

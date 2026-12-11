@@ -3,31 +3,35 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>VitalShift results</title>
+<title>VitalShift | Observation research lab</title>
 __STYLES_HTML__
 </head>
 <body>
-<a class="skip" href="#app">Skip to results</a>
+<a class="skip" href="#app">Skip to study</a>
 <div class="wrap">
-<header>
+<header class="masthead">
   <div class="brand">
-    <svg width="40" height="40" viewBox="0 0 40 40" aria-hidden="true" style="width:40px;flex-shrink:0">
-      <rect x="1" y="1" width="38" height="38" rx="9" fill="none" stroke="var(--accent)" stroke-width="2"/>
-      <path d="M7 22h6l3-9 5 16 3-10 2 3h7" fill="none" stroke="var(--accent)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+    <svg viewBox="0 0 36 36" aria-hidden="true">
+      <rect x=".5" y=".5" width="35" height="35" rx="6" fill="var(--brand-subtle)" stroke="var(--control-border)"/>
+      <path d="M8 17c5 0 6-7 11-7s5 6 9 6M8 25h2m3 0h2m4 0h2m5 0h2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
     </svg>
-    <div>
-      <h1>VitalShift</h1>
-      <p>Does an early-warning model learn physiology, or the hospital's measurement habits?</p>
-    </div>
+    <span>VitalShift</span>
   </div>
-  <div class="header-controls">
-    <span class="badge" title="Every number on this page comes from synthetic patients">Simulated &middot; synthetic data &middot; not clinical</span>
-    <button id="theme" type="button" aria-label="Switch to light theme" aria-pressed="false">Light</button>
-  </div>
+  <button id="theme" type="button" aria-label="Switch to light theme" aria-pressed="false">Light</button>
 </header>
-<noscript><section class="error">This dashboard needs JavaScript to draw its charts. The raw numbers are in study.json next to this page.</section></noscript>
+<div class="intro" aria-labelledby="page-title">
+  <div>
+    <p class="eyebrow">Observation research lab</p>
+    <h1 id="page-title">Same physiology.<br>Different observations.</h1>
+  </div>
+  <div class="intro-context">
+    <p>Does an early-warning model learn physiology or a hospital's measurement habits? Explore the observation policies, then see how the models transfer between synthetic hospitals.</p>
+    <p class="study-label"><span>Simulated</span> Synthetic data. Research use only.</p>
+  </div>
+</div>
+<noscript><p class="notice error">Enable JavaScript to explore the charts, or <a href="study.json">open the study data</a>.</p><style>.loading { display: none; }</style></noscript>
 <div id="status" class="sr" role="status" aria-live="polite" aria-atomic="true"></div>
-<main id="app" tabindex="-1"></main>
+<main id="app" tabindex="-1" aria-busy="true"><p class="notice loading">Loading the embedded study&hellip;</p></main>
 <footer id="foot"></footer>
 </div>
 <script id="study" type="application/json">__STUDY_JSON__</script>
@@ -139,14 +143,7 @@ function readUrl() {
 function render() {
   const scroll = window.scrollY;
   withFocus(() => {
-    app.replaceChildren(
-      h("div", { class: "toolbar" }, h("span", { class: "toolbar-label", id: "train-site-label" }, "Training site"),
-        seg("Training site", sites().map((n) => [n, SITE_LABEL[n]]), state.train, (v) => {
-          state.train = v;
-          render();
-          announce(`Selected training site ${SITE_LABEL[v]}`);
-        })),
-      tiles(), matrix(), rocPanels(), calibrationPanels(), shiftSummary(), explorer());
+    app.replaceChildren(explorer(), tiles(), matrix(), rocPanels(), calibrationPanels(), shiftSummary());
     renderExplorer();
   });
   syncUrl();
@@ -164,9 +161,10 @@ window.addEventListener("hashchange", () => {
 function footer() {
   const c = study.config;
   document.getElementById("foot").append(
+    h("h2", {}, "Methods and study data"),
     h("p", {}, study.disclaimer),
     h("p", {}, `Seeds ${study.seeds[0]} to ${study.seeds[study.seeds.length - 1]}; ${c.n_patients} training-site patients and ${c.n_test_patients} patients per other site per seed; prediction hours ${c.prediction_times.join(", ")}; label is onset within ${c.horizon} h; logistic regression on last value, measured flag, hours since last measurement and count per signal.`),
-    h("p", {}, "Regenerate with ", h("code", {}, "python -m vitalshift.demo"), "."));
+    h("p", {}, "Regenerate with ", h("code", {}, "python -m vitalshift.demo"), " or ", h("a", { href: "study.json" }, "open the study data"), "."));
 }
 
 const themeButton = document.getElementById("theme");
@@ -187,12 +185,13 @@ themeButton.addEventListener("click", () => {
 });
 let saved = null;
 try { saved = localStorage.getItem("vitalshift-theme"); } catch (e) { }
-applyTheme(saved || "dark", false);
+const systemTheme = window.matchMedia?.("(prefers-color-scheme: light)");
+applyTheme(saved || (systemTheme?.matches ? "light" : "dark"), false);
 
 try {
   study = JSON.parse(document.getElementById("study").textContent);
   if (!study.cells || study.cells.length === 0) {
-    app.replaceChildren(h("section", { class: "empty" }, h("h2", {}, "No study results yet"), h("p", {}, "Run python -m vitalshift.demo to generate them, then open the page it writes.")));
+    app.replaceChildren(h("section", { class: "notice empty", "aria-labelledby": "empty-head" }, h("h2", { id: "empty-head" }, "No study results yet"), h("p", {}, "Run ", h("code", {}, "python -m vitalshift.demo"), " to generate them, then open the page it writes.")));
   } else {
     setPreset("escalation");
     readUrl();
@@ -200,7 +199,9 @@ try {
     footer();
   }
 } catch (err) {
-  app.replaceChildren(h("section", { class: "error", role: "alert" }, h("h2", {}, "Could not load results"), h("p", {}, `${err.message}. Regenerate them with python -m vitalshift.demo.`)));
+  app.replaceChildren(h("section", { class: "notice error", role: "alert", "aria-labelledby": "error-head" }, h("h2", { id: "error-head" }, "Could not load results"), h("p", {}, `${err.message}. Regenerate them with `, h("code", {}, "python -m vitalshift.demo"), ".")));
+} finally {
+  app.setAttribute("aria-busy", "false");
 }
 })();
 </script>

@@ -85,6 +85,15 @@ test('saved theme and URL theme parameter initialize theme mode', () => {
   assert.equal(hashTheme.storage.get('vitalshift-theme'), undefined);
 });
 
+test('system theme initializes the dashboard unless a saved or shared theme overrides it', () => {
+  const preferred = loadDashboard(sampleStudy(), { colorScheme: 'light' });
+  assert.equal(preferred.document.documentElement.getAttribute('data-theme'), 'light');
+  const saved = loadDashboard(sampleStudy(), { colorScheme: 'light', storage: { 'vitalshift-theme': 'dark' } });
+  assert.equal(saved.document.documentElement.getAttribute('data-theme'), 'dark');
+  const shared = loadDashboard(sampleStudy(), { colorScheme: 'light', hash: '#theme=dark' });
+  assert.equal(shared.document.documentElement.getAttribute('data-theme'), 'dark');
+});
+
 test('URL hash ignores invalid parameters and responds to hashchange', () => {
   const page = loadDashboard(sampleStudy(), '#train=unknown&metric=bogus');
   const selected = page.group('Training site').children.find((n) => n.getAttribute('aria-pressed') === 'true');

@@ -90,6 +90,7 @@ export function loadDashboard(study, hashOrOptions = '') {
   const events = {};
   const window = {
     scrollY: 0, scrollTo() {}, location,
+    matchMedia: () => ({ matches: opts.colorScheme === 'light' }),
     addEventListener: (name, handler) => { events[name] = handler; },
     requestAnimationFrame: (handler) => { handler(); },
   };
