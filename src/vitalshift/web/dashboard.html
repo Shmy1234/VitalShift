@@ -7,10 +7,11 @@
 __STYLES_HTML__
 </head>
 <body>
+<a class="skip" href="#app">Skip to results</a>
 <div class="wrap">
 <header>
   <div class="brand">
-    <svg width="40" height="40" viewBox="0 0 40 40" aria-hidden="true" style="width:40px">
+    <svg width="40" height="40" viewBox="0 0 40 40" aria-hidden="true" style="width:40px;flex-shrink:0">
       <rect x="1" y="1" width="38" height="38" rx="9" fill="none" stroke="var(--accent)" stroke-width="2"/>
       <path d="M7 22h6l3-9 5 16 3-10 2 3h7" fill="none" stroke="var(--accent)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
     </svg>
@@ -19,13 +20,14 @@ __STYLES_HTML__
       <p>Does an early-warning model learn physiology, or the hospital's measurement habits?</p>
     </div>
   </div>
-  <div class="seg">
+  <div class="header-controls">
     <span class="badge" title="Every number on this page comes from synthetic patients">Simulated &middot; synthetic data &middot; not clinical</span>
-    <button id="theme" type="button" aria-label="Toggle light and dark theme">Light</button>
+    <button id="theme" type="button" aria-label="Switch to light theme" aria-pressed="false">Light</button>
   </div>
 </header>
 <noscript><section class="error">This dashboard needs JavaScript to draw its charts. The raw numbers are in study.json next to this page.</section></noscript>
-<div id="app"></div>
+<div id="status" class="sr" role="status" aria-live="polite" aria-atomic="true"></div>
+<main id="app" tabindex="-1"></main>
 <footer id="foot"></footer>
 </div>
 <script id="study" type="application/json">__STUDY_JSON__</script>
@@ -37,8 +39,13 @@ const SHORT = { escalation: "A escalation", routine_dense: "B routine dense", ro
 const METHOD_LABEL = { standard: "Standard training", randomized: "Policy-randomized training" };
 const SIGNALS = ["signal 1", "signal 2", "signal 3"];
 const app = document.getElementById("app");
+const statusNode = document.getElementById("status");
 const state = { train: "escalation", metric: "auroc", policy: null, preset: "escalation", draw: 1, drawn: 0 };
 let study;
+
+function announce(message) {
+  if (statusNode) statusNode.textContent = message;
+}
 
 function h(tag, attrs, ...kids) {
   const node = document.createElement(tag);
@@ -101,20 +108,33 @@ function readUrl() {
   const query = new URLSearchParams((location.hash || "").replace(/^#/, ""));
   if (sites().includes(query.get("train"))) state.train = query.get("train");
   if (["auroc", "ece"].includes(query.get("metric"))) state.metric = query.get("metric");
+  if (["dark", "light"].includes(query.get("theme"))) applyTheme(query.get("theme"), false);
 }
 
 function render() {
   const scroll = window.scrollY;
   withFocus(() => {
     app.replaceChildren(
-      h("div", { class: "toolbar" }, h("label", {}, "Training site"),
-        seg("Training site", sites().map((n) => [n, SITE_LABEL[n]]), state.train, (v) => { state.train = v; render(); })),
+      h("div", { class: "toolbar" }, h("span", { class: "toolbar-label", id: "train-site-label" }, "Training site"),
+        seg("Training site", sites().map((n) => [n, SITE_LABEL[n]]), state.train, (v) => {
+          state.train = v;
+          render();
+          announce(`Selected training site ${SITE_LABEL[v]}`);
+        })),
       tiles(), matrix(), rocPanels(), calibrationPanels(), shiftSummary(), explorer());
     renderExplorer();
   });
   syncUrl();
   window.scrollTo(0, scroll);
 }
+
+window.addEventListener("hashchange", () => {
+  if (!study || !study.cells || study.cells.length === 0) return;
+  const prevTrain = state.train;
+  const prevMetric = state.metric;
+  readUrl();
+  if (state.train !== prevTrain || state.metric !== prevMetric) render();
+});
 
 function footer() {
   const c = study.config;
@@ -125,15 +145,24 @@ function footer() {
 }
 
 const themeButton = document.getElementById("theme");
-function applyTheme(t) {
-  document.documentElement.setAttribute("data-theme", t);
-  themeButton.textContent = t === "dark" ? "Light" : "Dark";
-  try { localStorage.setItem("vitalshift-theme", t); } catch (e) { }
+function applyTheme(t, persist = true) {
+  const mode = t === "light" ? "light" : "dark";
+  document.documentElement.setAttribute("data-theme", mode);
+  themeButton.textContent = mode === "dark" ? "Light" : "Dark";
+  themeButton.setAttribute("aria-pressed", String(mode === "light"));
+  themeButton.setAttribute("aria-label", mode === "dark" ? "Switch to light theme" : "Switch to dark theme");
+  if (persist) {
+    try { localStorage.setItem("vitalshift-theme", mode); } catch (e) { }
+  }
 }
-themeButton.addEventListener("click", () => applyTheme(document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark"));
+themeButton.addEventListener("click", () => {
+  const next = document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark";
+  applyTheme(next);
+  announce(`Switched to ${next} theme`);
+});
 let saved = null;
 try { saved = localStorage.getItem("vitalshift-theme"); } catch (e) { }
-applyTheme(saved || "dark");
+applyTheme(saved || "dark", false);
 
 try {
   study = JSON.parse(document.getElementById("study").textContent);
