@@ -275,3 +275,21 @@ test('matrix, ROC, calibration, and shift visualizations reflect study data fait
   assert.match(foot, /Synthetic data only/);
   assert.match(foot, /Seeds 10 to 11/);
 });
+
+test('shift interval plots avoid colliding axis ticks and provide exact interval disclosures', () => {
+  const study = sampleStudy();
+  study.shift[0].ece_rise = { mean: 0.006, low: -0.008, high: 0.012 };
+  study.shift[1].ece_rise = { mean: 0.055, low: 0.025, high: 0.116 };
+  const page = loadDashboard(study);
+  const eceChart = page.byTag('svg').find((svg) => svg.getAttribute('aria-label') === 'ECE rise at other sites');
+  const ticks = eceChart.children.filter((node) => node.getAttribute('data-axis-tick') === '');
+  const xs = ticks.map((node) => Number(node.getAttribute('x')));
+  assert.ok(xs.length >= 2);
+  for (let i = 1; i < xs.length; i += 1) {
+    assert.ok(xs[i] - xs[i - 1] >= 44, `ticks too close: ${xs.join(', ')}`);
+  }
+  const shiftDetails = page.byTag('details').filter((node) => node.getAttribute('class') === 'shift-values');
+  assert.equal(shiftDetails.length, 2);
+  assert.match(shiftDetails[1].textContent, /0\.006/);
+  assert.match(shiftDetails[1].textContent, /95% CI -0\.008 to 0\.012/);
+});

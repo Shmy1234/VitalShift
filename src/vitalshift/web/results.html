@@ -225,7 +225,7 @@ function intervalPlot(key, title) {
   const rows = study.shift;
   const vals = rows.flatMap((r) => [r[key].low, r[key].high]).concat([0]);
   const lo = Math.min(...vals), hi = Math.max(...vals), span = hi - lo || 1;
-  const w = 460, rowH = 22, pad = { l: 150, r: 16, t: 8, b: 30 }, ht = pad.t + rows.length * rowH + pad.b;
+  const w = 360, rowH = 26, pad = { l: 104, r: 18, t: 8, b: 30 }, ht = pad.t + rows.length * rowH + pad.b;
   const X = (v) => pad.l + ((v - lo) / span) * (w - pad.l - pad.r);
   const summary = rows.map((r) => `${SHORT[r.train]}, ${METHOD_LABEL[r.method]}: ${sgn(r[key].mean)}, ${ci(r[key])}`).join(". ");
   const svg = s("svg", { viewBox: `0 0 ${w} ${ht}`, role: "img", "aria-label": title, tabindex: "0" }, s("desc", {}, summary));
@@ -234,13 +234,24 @@ function intervalPlot(key, title) {
     const y = pad.t + i * rowH + rowH / 2;
     const m = r.method;
     if (r.train === state.train) svg.append(s("rect", { x: 0, y: y - rowH / 2, width: w, height: rowH, fill: "var(--surface-2)" }));
-    svg.append(s("text", { x: pad.l - 8, y: y + 3, "text-anchor": "end" }, `${SHORT[r.train].split(" ")[0]} ${m === "standard" ? "standard" : "randomized"}`));
+    svg.append(s("text", { x: pad.l - 8, y: y + 4, "text-anchor": "end" }, `${SHORT[r.train].split(" ")[0]} ${m === "standard" ? "standard" : "randomized"}`));
     svg.append(s("line", { x1: X(r[key].low), y1: y, x2: X(r[key].high), y2: y, stroke: color(m), "stroke-width": 2, "stroke-dasharray": dash(m) }));
     const tip = s("title", {}, `${SITE_LABEL[r.train]}, ${METHOD_LABEL[m]}: ${sgn(r[key].mean)} (${ci(r[key])})`);
     svg.append(m === "randomized" ? s("circle", { cx: X(r[key].mean), cy: y, r: 4, fill: color(m) }, tip) : s("rect", { x: X(r[key].mean) - 4, y: y - 4, width: 8, height: 8, fill: color(m) }, tip));
   });
-  for (const t of [lo, 0, hi]) svg.append(s("text", { x: X(t), y: ht - 12, "text-anchor": "middle" }, t.toFixed(2)));
-  return { panel: h("div", { class: "panel" }, h("h3", {}, title), svg), svg };
+  const ticks = [0];
+  if (X(0) - X(lo) >= 44) ticks.unshift(lo);
+  if (X(hi) - X(0) >= 44) ticks.push(hi);
+  if (ticks.length === 2 && Math.abs(X(ticks[1]) - X(ticks[0])) >= 120) {
+    ticks.splice(1, 0, (ticks[0] + ticks[1]) / 2);
+  }
+  for (const t of ticks) svg.append(s("text", { "data-axis-tick": "", x: X(t), y: ht - 10, "text-anchor": "middle" }, t.toFixed(2)));
+  const details = h("details", { class: "shift-values" },
+    h("summary", { "aria-label": `Exact intervals: ${title}` }, "Exact intervals"),
+    rows.map((r) => h("div", { class: "shift-row" },
+      h("span", {}, `${SHORT[r.train].split(" ")[0]} ${r.method === "standard" ? "standard" : "randomized"}`),
+      h("span", { class: "mono" }, `${sgn(r[key].mean)} (${ci(r[key])})`))));
+  return { panel: h("div", { class: "panel" }, h("h3", {}, title), svg, details), svg };
 }
 
 function shiftSummary() {

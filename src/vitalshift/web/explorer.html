@@ -68,22 +68,22 @@ function policyControls() {
 
 function rateCurves() {
   const p = state.policy;
-  const w = 420, ht = 200, pad = { l: 40, r: 10, t: 10, b: 32 };
+  const w = 340, ht = 205, pad = { l: 42, r: 10, t: 12, b: 34 };
   const lo = -2, hi = 3;
   const X = (v) => pad.l + ((v - lo) / (hi - lo)) * (w - pad.l - pad.r);
   const Y = (v) => ht - pad.b - v * (ht - pad.t - pad.b);
   const summary = `Base rates ${p.base_rates.map((r) => r.toFixed(2)).join(", ")}; informativeness ${p.informativeness.toFixed(2)}.`;
   const svg = s("svg", { viewBox: `0 0 ${w} ${ht}`, role: "img", "aria-label": `Measurement probability by latent severity: ${summary}`, tabindex: "0" }, s("desc", {}, summary));
-  for (const t of [0, 0.5, 1]) { svg.append(s("line", { x1: pad.l, y1: Y(t), x2: w - pad.r, y2: Y(t), stroke: "var(--grid)" })); svg.append(s("text", { x: pad.l - 5, y: Y(t) + 3, "text-anchor": "end" }, t.toFixed(1))); }
-  for (const t of [-2, -1, 0, 1, 2, 3]) svg.append(s("text", { x: X(t), y: ht - pad.b + 13, "text-anchor": "middle" }, t));
-  svg.append(s("text", { x: (pad.l + w) / 2, y: ht - 3, "text-anchor": "middle" }, "latent severity (hidden)"));
-  svg.append(s("text", { x: 11, y: ht / 2, "text-anchor": "middle", transform: `rotate(-90 11 ${ht / 2})` }, "P(measured)"));
+  for (const t of [0, 0.5, 1]) { svg.append(s("line", { x1: pad.l, y1: Y(t), x2: w - pad.r, y2: Y(t), stroke: "var(--grid)" })); svg.append(s("text", { x: pad.l - 5, y: Y(t) + 4, "text-anchor": "end" }, t.toFixed(1))); }
+  for (const t of [-2, -1, 0, 1, 2, 3]) svg.append(s("text", { x: X(t), y: ht - pad.b + 14, "text-anchor": "middle" }, t));
+  svg.append(s("text", { x: (pad.l + w - pad.r) / 2, y: ht - 3, "text-anchor": "middle" }, "latent severity (hidden)"));
+  svg.append(s("text", { x: 11, y: (pad.t + ht - pad.b) / 2, "text-anchor": "middle", transform: `rotate(-90 11 ${(pad.t + ht - pad.b) / 2})` }, "P(measured)"));
   const widths = [2.5, 1.8, 1.2], dashes = [null, "6 3", "2 3"];
   p.base_rates.forEach((rate, i) => {
     const pts = [];
     for (let v = lo; v <= hi + 1e-9; v += 0.1) pts.push(`${X(v)},${Y(prob(rate, p.informativeness, v))}`);
     svg.append(s("polyline", { points: pts.join(" "), fill: "none", stroke: "var(--accent)", "stroke-width": widths[i], "stroke-dasharray": dashes[i] }, s("title", {}, SIGNALS[i])));
-    svg.append(s("text", { x: X(hi) - 2, y: Y(prob(rate, p.informativeness, hi)) + (i - 1) * 10 + 3, "text-anchor": "end" }, SIGNALS[i]));
+    svg.append(s("text", { x: X(hi) - 2, y: Y(prob(rate, p.informativeness, hi)) + (i - 1) * 11 + 4, "text-anchor": "end" }, SIGNALS[i]));
   });
   return svg;
 }
@@ -105,35 +105,35 @@ function observationComparison(patients, samples) {
   const steps = patient.latent.length;
   const lo = Math.min(-2, Math.floor(Math.min(...patient.latent)));
   const hi = Math.max(3, Math.ceil(Math.max(...patient.latent)));
-  const width = 416, height = 210, left = 29, right = 400;
+  const width = 340, height = 224, left = 24, right = 330;
   const axis = (hour) => left + hour / Math.max(1, steps - 1) * (right - left);
   const tracks = [
     { label: activeLabel, values: samples[example], color: "var(--accent)", top: 10 },
-    { label: `${referenceLabel} (reference)`, values: reference, color: "var(--cobalt)", top: 104 }
+    { label: `${referenceLabel} (ref)`, values: reference, color: "var(--cobalt)", top: 110 }
   ];
   const counts = tracks.map(({ values }) => values.flat().filter(Boolean).length);
   const description = `Same synthetic severity and hourly scale in both tracks. ${tracks.map(({ label }, i) => `${label}: ${counts[i]} measurements`).join(". ")}.`;
   const svg = s("svg", { class: "comparison-plot", viewBox: `0 0 ${width} ${height}`, role: "img", "aria-label": "Synthetic measurement comparison", tabindex: "0" }, s("desc", {}, description));
   const hours = [...new Set([0, 12, 24, 36, steps - 1].filter((hour) => hour < steps))];
   tracks.forEach(({ label, values, color, top }, index) => {
-    const y = (severity) => top + 58 - (severity - lo) / (hi - lo) * 36;
+    const y = (severity) => top + 62 - (severity - lo) / (hi - lo) * 36;
     const group = s("g", { "data-policy-track": index === 0 ? "selected" : "reference" },
-      s("rect", { x: 0, y: top + 16, width, height: 73, rx: 4, fill: "var(--surface)" }),
-      s("text", { x: left, y: top + 11, class: "track-title" }, label),
-      s("text", { x: right, y: top + 11, "text-anchor": "end" }, `${counts[index]} marks`));
+      s("rect", { x: 0, y: top + 18, width, height: 76, rx: 4, fill: "var(--surface)" }),
+      s("text", { x: left, y: top + 12, class: "track-title" }, label),
+      s("text", { x: right, y: top + 12, "text-anchor": "end" }, `${counts[index]} marks`));
     [hi, lo].forEach((value) => {
       group.append(s("line", { x1: left, y1: y(value), x2: right, y2: y(value), stroke: "var(--grid)" }));
-      group.append(s("text", { x: left - 6, y: y(value) + 4, "text-anchor": "end" }, value));
+      group.append(s("text", { x: left - 5, y: y(value) + 4, "text-anchor": "end" }, value));
     });
-    for (const hour of hours) group.append(s("line", { x1: axis(hour), y1: top + 22, x2: axis(hour), y2: top + 85, stroke: "var(--grid)" }));
-    if (patient.onset !== null) group.append(s("line", { x1: axis(patient.onset), y1: top + 22, x2: axis(patient.onset), y2: top + 85, stroke: "var(--standard)", "stroke-dasharray": "3 3" }));
+    for (const hour of hours) group.append(s("line", { x1: axis(hour), y1: top + 24, x2: axis(hour), y2: top + 89, stroke: "var(--grid)" }));
+    if (patient.onset !== null) group.append(s("line", { x1: axis(patient.onset), y1: top + 24, x2: axis(patient.onset), y2: top + 89, stroke: "var(--standard)", "stroke-dasharray": "3 3" }));
     group.append(s("polyline", { points: patient.latent.map((v, hour) => `${axis(hour)},${y(v)}`).join(" "), fill: "none", stroke: "var(--text)", "stroke-width": 1.65 }));
     values.forEach((signals, hour) => signals.forEach((measured, signal) => {
-      if (measured) group.append(s("rect", { "data-measurement": "", x: axis(hour) - 1.45, y: top + 65 + signal * 7, width: 2.9, height: 4.5, rx: 1, fill: color }));
+      if (measured) group.append(s("rect", { "data-measurement": "", x: axis(hour) - 1.4, y: top + 69 + signal * 7, width: 2.8, height: 4.5, rx: 1, fill: color }));
     }));
     svg.append(group);
   });
-  for (const hour of hours) svg.append(s("text", { x: axis(hour), y: 206, "text-anchor": "middle" }, `${hour}h`));
+  for (const hour of hours) svg.append(s("text", { x: axis(hour), y: 219, "text-anchor": "middle" }, `${hour}h`));
   const onset = patient.onset === null ? "" : ` Dotted line marks simulated onset at ${patient.onset}h.`;
   return { svg, caption: `The solid line shows hidden severity. Each tick marks a measurement. The three rows represent the three signals.${onset}`, tracks };
 }
@@ -153,23 +153,23 @@ function timelines(patients, samples) {
     return [h("p", { class: "cap" }, "No example patient timelines in this study.")];
   }
   const steps = patients[0].latent.length;
-  const w = 640, rowH = 54, pad = { l: 64, r: 8, t: 6, b: 24 }, ht = pad.t + patients.length * rowH + pad.b;
+  const w = 360, rowH = 58, pad = { l: 74, r: 10, t: 6, b: 24 }, ht = pad.t + patients.length * rowH + pad.b;
   const X = (t) => pad.l + (steps > 1 ? (t / (steps - 1)) : 0) * (w - pad.l - pad.r);
   const svg = s("svg", { viewBox: `0 0 ${w} ${ht}`, role: "img", "aria-label": "Example patients: hidden severity and when each signal is measured", tabindex: "0" });
   let near = 0, nearHours = 0, far = 0, farHours = 0;
   patients.forEach((pt, row) => {
     const top = pad.t + row * rowH;
-    const Y = (v) => top + 26 - ((Math.max(-2, Math.min(3, v)) + 2) / 5) * 24;
-    svg.append(s("text", { x: 4, y: top + 16 }, `patient ${row + 1}`));
-    svg.append(s("text", { x: 4, y: top + 28 }, pt.onset === null ? "no event" : `onset h${pt.onset}`));
-    svg.append(s("polyline", { points: pt.latent.map((v, t) => `${X(t)},${Y(v)}`).join(" "), fill: "none", stroke: "var(--muted)", "stroke-width": 1.2 }));
+    const Y = (v) => top + 28 - ((Math.max(-2, Math.min(3, v)) + 2) / 5) * 24;
+    svg.append(s("text", { x: 2, y: top + 16 }, `patient ${row + 1}`));
+    svg.append(s("text", { x: 2, y: top + 30 }, pt.onset === null ? "no event" : `onset h${pt.onset}`));
+    svg.append(s("polyline", { points: pt.latent.map((v, t) => `${X(t)},${Y(v)}`).join(" "), fill: "none", stroke: "var(--muted)", "stroke-width": 1.25 }));
     if (pt.onset !== null) svg.append(s("line", { x1: X(pt.onset), y1: top + 2, x2: X(pt.onset), y2: top + rowH - 6, stroke: "var(--danger)", "stroke-width": 1.5 }, s("title", {}, "deterioration onset")));
     for (let t = 0; t < steps; t++) {
       const pre = pt.onset !== null && t >= pt.onset - 6 && t < pt.onset;
       for (let k = 0; k < 3; k++) {
         const hit = samples[row][t][k];
         if (pre) { nearHours++; if (hit) near++; } else { farHours++; if (hit) far++; }
-        if (hit) svg.append(s("rect", { x: X(t) - 1.5, y: top + 31 + k * 6, width: 3, height: 4, fill: "var(--accent)" }));
+        if (hit) svg.append(s("rect", { x: X(t) - 1.3, y: top + 33 + k * 6, width: 2.6, height: 4, fill: "var(--accent)" }));
       }
     }
   });
