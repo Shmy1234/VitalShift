@@ -3,11 +3,11 @@
 ## Current goal
 v1 finish on branch `agent/v1-finish` (from merged base): cross-site shift study, results dashboard, one-command demo, recruiter README. Awaiting owner review.
 
-## Done (verified locally: `./verify --fast` PASS, 38 tests, Python 3.11.9, Windows)
+## Done (verified locally: `./verify --fast` PASS, 38 Python tests, Python 3.11.9, Windows)
 - Base from PR #4: synthetic simulator, per-site observation policies, leakage-safe features, patient-level splits, logistic regression, AUROC/ECE, bootstrap intervals, CLI.
 - `experiment.evaluate_trial(seed, train_site, config)` now returns scored predictions for any training site; `run_trial` reuses it (same results as before).
 - `curves` and `study`: every train site x test site x method (standard, policy-randomized) over 10 seeds with intervals, ROC and reliability curves, shift summary, paired mitigation effect, explorer inputs.
-- `demo` and `web/dashboard.html`: `python -m vitalshift.demo --open` writes `artifacts/demo/study.json` and a self-contained `index.html` (dark-first, light toggle, accent #2DD4BF): headline tiles, cross-site matrix (AUROC/ECE), ROC small multiples, calibration plots, shift summary, observation-policy explorer. Checked by eye in the in-app browser (desktop, dark and light); no console errors.
+- `demo` and `web/dashboard.html`: `python -m vitalshift.demo --open` writes `artifacts/demo/study.json` and a self-contained `index.html` (dark-first, light toggle, accent #2DD4BF): headline tiles, cross-site matrix (AUROC/ECE), ROC small multiples, calibration plots, shift summary, observation-policy explorer. Template split into `web/{dashboard,styles,results,explorer}.html`. Checked by eye in the in-app browser (desktop, dark and light); no console errors. Interaction tests: `node --test tests/dashboard.test.mjs` (7 pass: focus kept on slider and button updates, URL hash restores site and metric, empty and error states, seeded policy draw, keyboard CI disclosure); not wired into `./verify` (no package.json).
 - README rewritten with a results table; `docs/architecture.md` updated.
 - `pyproject.toml` changed once: package-data for `web/*.html` (protected, own commit).
 
