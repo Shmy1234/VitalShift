@@ -43,26 +43,55 @@ function tiles() {
 function matrix() {
   const all = sites();
   const isA = state.metric === "auroc";
+  const metricLabel = isA ? "AUROC" : "ECE";
   const shade = (v) => {
     const t = isA ? Math.min(1, Math.max(0, (v - 0.5) / 0.25)) : Math.min(1, v / 0.12);
-    return `color-mix(in srgb, ${isA ? "var(--accent)" : "var(--standard)"} ${Math.round(t * 30)}%, transparent)`;
+    return `color-mix(in srgb, ${isA ? "var(--accent)" : "var(--standard)"} calc(${t.toFixed(3)} * var(--tint)), transparent)`;
   };
-  const rows = all.map((train) => h("tr", {}, h("th", { scope: "row" }, SHORT[train]), all.map((test) => {
-    const parts = study.methods.map((m) => {
-      const c = cell(train, m, test)[state.metric];
-      return h("div", { class: "row" }, h("span", {}, m === "standard" ? "std" : "rand"), h("span", {}, f3(c.mean)));
-    });
-    const intervals = study.methods.map((m) => h("div", {}, `${m === "standard" ? "std" : "rand"} ${ci(cell(train, m, test)[state.metric])}`));
-    const mean = cell(train, "standard", test)[state.metric].mean;
-    return h("td", { class: train === test ? "diag" : null, style: `background:${shade(mean)}` }, parts, h("details", {}, h("summary", {}, "interval"), intervals));
-  })));
+  const grid = all.map(() => []);
+  const focusCell = (r, c) => {
+    const row = grid[(r + all.length) % all.length];
+    const target = row && row[(c + all.length) % all.length];
+    if (target) target.focus();
+  };
+  const onCellKey = (r, c) => (event) => {
+    if (event.key === "ArrowRight") { if (event.preventDefault) event.preventDefault(); focusCell(r, c + 1); }
+    else if (event.key === "ArrowLeft") { if (event.preventDefault) event.preventDefault(); focusCell(r, c - 1); }
+    else if (event.key === "ArrowDown") { if (event.preventDefault) event.preventDefault(); focusCell(r + 1, c); }
+    else if (event.key === "ArrowUp") { if (event.preventDefault) event.preventDefault(); focusCell(r - 1, c); }
+    else if (event.key === "Home") { if (event.preventDefault) event.preventDefault(); focusCell(r, 0); }
+    else if (event.key === "End") { if (event.preventDefault) event.preventDefault(); focusCell(r, all.length - 1); }
+  };
+  const rows = all.map((train, r) => h("tr", { class: train === state.train ? "active-row" : null, "aria-current": train === state.train ? "row" : null },
+    h("th", { scope: "row" }, SHORT[train]),
+    all.map((test, c) => {
+      const parts = study.methods.map((m) => {
+        const val = cell(train, m, test)[state.metric];
+        return h("div", { class: "row" }, h("span", {}, m === "standard" ? "std" : "rand"), h("span", {}, f3(val.mean)));
+      });
+      const intervals = study.methods.map((m) => h("div", {}, `${m === "standard" ? "std" : "rand"} ${ci(cell(train, m, test)[state.metric])}`));
+      const mean = cell(train, "standard", test)[state.metric].mean;
+      const sum = h("summary", {
+        "data-row": String(r),
+        "data-col": String(c),
+        "aria-label": `${SHORT[train]} to ${SHORT[test]} ${metricLabel} intervals`,
+        on: { keydown: onCellKey(r, c) }
+      }, "interval");
+      grid[r][c] = sum;
+      return h("td", { class: train === test ? "diag" : null, style: `background:${shade(mean)}` }, parts, h("details", {}, sum, intervals));
+    })));
   return h("section", { "aria-labelledby": "m-head" },
     h("h2", { id: "m-head" }, "Cross-site matrix: train at one site, test at every site"),
-    h("p", { class: "cap" }, `Simulated ${isA ? "AUROC (higher is better)" : "expected calibration error, 10 equal-width bins (lower is better)"}. Dashed diagonal: held-out patients of the training site. Off-diagonal: fresh patients observed under the other site's policy. Shading follows standard training. Open "interval" in a cell for the 95% confidence interval.`),
-    h("div", { class: "toolbar", style: "margin:0 0 12px" }, h("label", {}, "Metric"), seg("Metric", [["auroc", "AUROC"], ["ece", "ECE"]], state.metric, (v) => { state.metric = v; render(); })),
-    h("div", { style: "overflow-x:auto" }, h("table", {}, h("caption", { class: "sr" }, "Train site by test site"),
-      h("thead", {}, h("tr", {}, h("th", { scope: "col" }, "train \\ test"), all.map((t) => h("th", { scope: "col" }, SHORT[t])))),
-      h("tbody", {}, rows))));
+    h("p", { class: "cap" }, `Simulated ${isA ? "AUROC (higher is better)" : "expected calibration error, 10 equal-width bins (lower is better)"}. Dashed diagonal: held-out patients of the training site. Off-diagonal: fresh patients observed under the other site's policy. Shading follows standard training. Open "interval" in a cell for the 95% confidence interval, or use arrow keys to move across cells.`),
+    h("div", { class: "toolbar", style: "margin:0 0 12px" }, h("span", { class: "toolbar-label" }, "Metric"), seg("Metric", [["auroc", "AUROC"], ["ece", "ECE"]], state.metric, (v) => {
+      state.metric = v;
+      render();
+      announce(`Switched matrix metric to ${v === "auroc" ? "AUROC" : "ECE"}`);
+    })),
+    h("div", { class: "table-wrap", role: "region", "aria-label": "Cross-site matrix table", tabindex: "0" },
+      h("table", {}, h("caption", { class: "sr" }, `Train site by test site ${metricLabel} values`),
+        h("thead", {}, h("tr", {}, h("th", { scope: "col" }, "train \\ test"), all.map((t) => h("th", { scope: "col" }, SHORT[t])))),
+        h("tbody", {}, rows))));
 }
 
 function rocPanels() {
