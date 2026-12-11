@@ -13,11 +13,12 @@ function axes(w, ht, pad, xLabel, yLabel, ticks, max) {
   return g;
 }
 
-function unitPlot(label, xLabel, yLabel, draw, max = 1) {
+function unitPlot(label, description, xLabel, yLabel, draw, max = 1) {
   const w = 300, ht = 260, pad = { l: 48, r: 12, t: 10, b: 36 };
   const X = (v) => pad.l + (v / max) * (w - pad.l - pad.r);
   const Y = (v) => ht - pad.b - (v / max) * (ht - pad.t - pad.b);
-  const svg = s("svg", { viewBox: `0 0 ${w} ${ht}`, role: "img", "aria-label": label },
+  const svg = s("svg", { viewBox: `0 0 ${w} ${ht}`, role: "img", "aria-label": label, tabindex: "0" },
+    s("desc", {}, description),
     axes(w, ht, pad, xLabel, yLabel, [0, 0.2, 0.4, 0.6, 0.8, 1], max),
     s("line", { x1: X(0), y1: Y(0), x2: X(max), y2: Y(max), stroke: "var(--muted)", "stroke-dasharray": "2 3" }));
   draw(svg, X, Y);
@@ -94,49 +95,74 @@ function matrix() {
         h("tbody", {}, rows))));
 }
 
+function bindPanelKeys(charts) {
+  charts.forEach((chart, index) => {
+    chart.addEventListener("keydown", (event) => handleGroupKey(event, charts, index));
+  });
+}
+
 function rocPanels() {
+  const charts = [];
+  const panels = sites().map((test) => {
+    const std = cell(state.train, "standard", test);
+    const rnd = cell(state.train, "randomized", test);
+    const summary = `Standard AUROC ${f3(std.auroc.mean)}; policy-randomized AUROC ${f3(rnd.auroc.mean)}.`;
+    const svg = unitPlot(`ROC curves tested at ${SHORT[test]}: ${summary}`, summary, "false positive rate", "true positive rate", (node, X, Y) => {
+      for (const m of study.methods) {
+        const c = cell(state.train, m, test);
+        const pts = study.roc_grid.map((x, i) => `${X(x)},${Y(c.roc_tpr[i])}`).join(" ");
+        node.append(s("polyline", { points: pts, fill: "none", stroke: color(m), "stroke-width": 2, "stroke-dasharray": dash(m) }));
+        node.append(s("text", { x: X(0.98), y: Y(m === "randomized" ? 0.12 : 0.04), "text-anchor": "end", style: `fill:${color(m)}` }, `${m === "standard" ? "std" : "rand"} AUROC ${f3(c.auroc.mean)}`));
+      }
+    });
+    charts.push(svg);
+    return h("div", { class: "panel" }, h("h3", {}, `Tested at ${SHORT[test]}${test === state.train ? " (held-out, in-site)" : ""}`), svg);
+  });
+  bindPanelKeys(charts);
   return h("section", { "aria-labelledby": "r-head" },
     h("h2", { id: "r-head" }, `ROC curves, trained at ${SITE_LABEL[state.train]}`),
     h("p", { class: "cap" }, `Simulated. True positive rate averaged over ${study.seeds.length} seeds on a fixed false-positive grid; dotted line is chance.`),
     legend(),
-    h("div", { class: "grid3" }, sites().map((test) => h("div", { class: "panel" },
-      h("h3", {}, `Tested at ${SHORT[test]}${test === state.train ? " (held-out, in-site)" : ""}`),
-      unitPlot(`ROC curves tested at ${SHORT[test]}`, "false positive rate", "true positive rate", (svg, X, Y) => {
-        for (const m of study.methods) {
-          const c = cell(state.train, m, test);
-          const pts = study.roc_grid.map((x, i) => `${X(x)},${Y(c.roc_tpr[i])}`).join(" ");
-          svg.append(s("polyline", { points: pts, fill: "none", stroke: color(m), "stroke-width": 2, "stroke-dasharray": dash(m) }));
-          svg.append(s("text", { x: X(0.98), y: Y(m === "randomized" ? 0.12 : 0.04), "text-anchor": "end", style: `fill:${color(m)}` }, `${m === "standard" ? "std" : "rand"} AUROC ${f3(c.auroc.mean)}`));
-        }
-      })))));
+    h("div", { class: "grid3" }, panels));
 }
 
 const MIN_BIN = 30;
 function calibrationPanels() {
   const shown = (c) => c.calibration.filter((b) => b.count >= MIN_BIN);
-  const peak = Math.max(...sites().flatMap((t) => study.methods.flatMap((m) => shown(cell(state.train, m, t)).flatMap((b) => [b.mean_prediction, b.observed_rate]))));
-  const max = Math.min(1, Math.ceil(peak * 10) / 10 + 0.1);
+  const values = sites().flatMap((t) => study.methods.flatMap((m) => shown(cell(state.train, m, t)).flatMap((b) => [b.mean_prediction, b.observed_rate])));
+  const peak = values.length ? Math.max(...values) : 0.5;
+  const max = Math.min(1, Math.max(0.2, Math.ceil(peak * 10) / 10 + 0.1));
+  const charts = [];
+  const panels = sites().map((test) => {
+    const std = cell(state.train, "standard", test);
+    const rnd = cell(state.train, "randomized", test);
+    const summary = `Standard ECE ${f3(std.ece.mean)}; policy-randomized ECE ${f3(rnd.ece.mean)}.`;
+    const svg = unitPlot(`Reliability diagram tested at ${SHORT[test]}: ${summary}`, summary, "mean predicted risk", "observed event rate", (node, X, Y) => {
+      for (const m of study.methods) {
+        const c = cell(state.train, m, test);
+        const bins = shown(c);
+        const total = bins.reduce((a, b) => a + b.count, 0) || 1;
+        if (bins.length > 0) {
+          node.append(s("polyline", { points: bins.map((b) => `${X(b.mean_prediction)},${Y(b.observed_rate)}`).join(" "), fill: "none", stroke: color(m), "stroke-width": 1.5, "stroke-dasharray": dash(m) }));
+        }
+        for (const b of bins) {
+          const r = 2 + 9 * Math.sqrt(b.count / total);
+          const attrs = { fill: color(m), "fill-opacity": 0.75 };
+          const tip = s("title", {}, `${METHOD_LABEL[m]}: predicted ${f3(b.mean_prediction)}, observed ${f3(b.observed_rate)}, n=${b.count}`);
+          node.append(m === "randomized" ? s("circle", { cx: X(b.mean_prediction), cy: Y(b.observed_rate), r, ...attrs }, tip) : s("rect", { x: X(b.mean_prediction) - r, y: Y(b.observed_rate) - r, width: 2 * r, height: 2 * r, ...attrs }, tip));
+        }
+        node.append(s("text", { x: X(max * 0.98), y: Y(max * (m === "randomized" ? 0.12 : 0.04)), "text-anchor": "end", style: `fill:${color(m)}` }, `${m === "standard" ? "std" : "rand"} ECE ${f3(c.ece.mean)}`));
+      }
+    }, max);
+    charts.push(svg);
+    return h("div", { class: "panel" }, h("h3", {}, `Tested at ${SHORT[test]}`), svg);
+  });
+  bindPanelKeys(charts);
   return h("section", { "aria-labelledby": "c-head" },
     h("h2", { id: "c-head" }, `Calibration, trained at ${SITE_LABEL[state.train]}`),
     h("p", { class: "cap" }, "Simulated reliability diagrams pooled over seeds. Each point is a probability bin with at least 30 pooled predictions; point area follows the number of predictions. Points below the diagonal mean the model over-predicts risk."),
     legend(),
-    h("div", { class: "grid3" }, sites().map((test) => h("div", { class: "panel" },
-      h("h3", {}, `Tested at ${SHORT[test]}`),
-      unitPlot(`Reliability diagram tested at ${SHORT[test]}`, "mean predicted risk", "observed event rate", (svg, X, Y) => {
-        for (const m of study.methods) {
-          const c = cell(state.train, m, test);
-          const bins = shown(c);
-          const total = bins.reduce((a, b) => a + b.count, 0);
-          svg.append(s("polyline", { points: bins.map((b) => `${X(b.mean_prediction)},${Y(b.observed_rate)}`).join(" "), fill: "none", stroke: color(m), "stroke-width": 1.5, "stroke-dasharray": dash(m) }));
-          for (const b of bins) {
-            const r = 2 + 9 * Math.sqrt(b.count / total);
-            const attrs = { fill: color(m), "fill-opacity": 0.75 };
-            const tip = s("title", {}, `${METHOD_LABEL[m]}: predicted ${f3(b.mean_prediction)}, observed ${f3(b.observed_rate)}, n=${b.count}`);
-            svg.append(m === "randomized" ? s("circle", { cx: X(b.mean_prediction), cy: Y(b.observed_rate), r, ...attrs }, tip) : s("rect", { x: X(b.mean_prediction) - r, y: Y(b.observed_rate) - r, width: 2 * r, height: 2 * r, ...attrs }, tip));
-          }
-          svg.append(s("text", { x: X(max * 0.98), y: Y(max * (m === "randomized" ? 0.12 : 0.04)), "text-anchor": "end", style: `fill:${color(m)}` }, `${m === "standard" ? "std" : "rand"} ECE ${f3(c.ece.mean)}`));
-        }
-      }, max)))));
+    h("div", { class: "grid3" }, panels));
 }
 
 function intervalPlot(key, title) {
@@ -145,7 +171,8 @@ function intervalPlot(key, title) {
   const lo = Math.min(...vals), hi = Math.max(...vals), span = hi - lo || 1;
   const w = 460, rowH = 22, pad = { l: 150, r: 16, t: 8, b: 30 }, ht = pad.t + rows.length * rowH + pad.b;
   const X = (v) => pad.l + ((v - lo) / span) * (w - pad.l - pad.r);
-  const svg = s("svg", { viewBox: `0 0 ${w} ${ht}`, role: "img", "aria-label": title });
+  const summary = rows.map((r) => `${SHORT[r.train]} ${r.method} ${sgn(r[key].mean)}`).join("; ");
+  const svg = s("svg", { viewBox: `0 0 ${w} ${ht}`, role: "img", "aria-label": `${title}: ${summary}`, tabindex: "0" }, s("desc", {}, summary));
   svg.append(s("line", { x1: X(0), y1: pad.t, x2: X(0), y2: ht - pad.b, stroke: "var(--muted)", "stroke-dasharray": "2 3" }));
   rows.forEach((r, i) => {
     const y = pad.t + i * rowH + rowH / 2;
@@ -157,14 +184,17 @@ function intervalPlot(key, title) {
     svg.append(m === "randomized" ? s("circle", { cx: X(r[key].mean), cy: y, r: 4, fill: color(m) }, tip) : s("rect", { x: X(r[key].mean) - 4, y: y - 4, width: 8, height: 8, fill: color(m) }, tip));
   });
   for (const t of [lo, 0, hi]) svg.append(s("text", { x: X(t), y: ht - 12, "text-anchor": "middle" }, t.toFixed(2)));
-  return h("div", { class: "panel" }, h("h3", {}, title), svg);
+  return { panel: h("div", { class: "panel" }, h("h3", {}, title), svg), svg };
 }
 
 function shiftSummary() {
+  const aurocPlot = intervalPlot("auroc_drop", "AUROC drop at other sites");
+  const ecePlot = intervalPlot("ece_rise", "ECE rise at other sites");
+  bindPanelKeys([aurocPlot.svg, ecePlot.svg]);
   return h("section", { "aria-labelledby": "s-head" },
     h("h2", { id: "s-head" }, "Shift summary for every training site"),
     h("p", { class: "cap" }, "Simulated mean and bootstrap 95% interval over seeds. Right of the dotted zero line means performance or calibration got worse away from the training site. The highlighted rows are the selected training site."),
     legend(),
-    h("div", { class: "grid3" }, intervalPlot("auroc_drop", "AUROC drop at other sites"), intervalPlot("ece_rise", "ECE rise at other sites")));
+    h("div", { class: "grid2" }, aurocPlot.panel, ecePlot.panel));
 }
 
