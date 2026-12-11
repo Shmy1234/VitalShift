@@ -36,7 +36,18 @@ export class Element {
     return this === target || this.children.some((child) => child.contains(target));
   }
   addEventListener(event, listener) { this.listeners[event] = listener; }
-  dispatch(event) { this.listeners[event]?.({ target: this, currentTarget: this }); }
+  dispatch(event, extra = {}) {
+    let defaultPrevented = false;
+    const payload = {
+      target: this,
+      currentTarget: this,
+      preventDefault() { defaultPrevented = true; },
+      ...extra,
+    };
+    this.listeners[event]?.(payload);
+    return { defaultPrevented };
+  }
+  keydown(key) { return this.dispatch('keydown', { key }); }
   focus() { this.document.activeElement = this; }
   click() { this.dispatch('click'); }
   set textContent(value) { this.children = []; this.text = String(value); }
@@ -47,7 +58,9 @@ export function descendants(element) {
   return [element, ...element.children.flatMap(descendants)];
 }
 
-export function loadDashboard(study, hash = '') {
+export function loadDashboard(study, hashOrOptions = '') {
+  const opts = typeof hashOrOptions === 'string' ? { hash: hashOrOptions } : (hashOrOptions || {});
+  const hash = opts.hash ?? '';
   const document = { activeElement: null };
   const root = new Element('html', document);
   document.documentElement = root;
@@ -59,9 +72,17 @@ export function loadDashboard(study, hash = '') {
     return node;
   };
   document.getElementById = (id) => descendants(root).find((node) => node.attributes.id === id);
-  for (const id of ['study', 'app', 'foot', 'theme', 'download', 'summary']) {
-    const node = document.createElement('div');
+  const initialNodes = [
+    ['script', 'study'],
+    ['div', 'status', { role: 'status', 'aria-live': 'polite' }],
+    ['main', 'app', { tabindex: '-1' }],
+    ['footer', 'foot'],
+    ['button', 'theme', { type: 'button' }],
+  ];
+  for (const [tag, id, attrs] of initialNodes) {
+    const node = document.createElement(tag);
     node.setAttribute('id', id);
+    for (const [k, v] of Object.entries(attrs || {})) node.setAttribute(k, v);
     root.append(node);
   }
   document.getElementById('study').textContent = typeof study === 'string' ? study : JSON.stringify(study);
@@ -73,8 +94,8 @@ export function loadDashboard(study, hash = '') {
     requestAnimationFrame: (handler) => { handler(); },
   };
   const history = { replaceState: (_, __, url) => { location.hash = url; } };
-  const storage = new Map();
-  const localStorage = { getItem: (key) => storage.get(key), setItem: (key, value) => storage.set(key, value) };
+  const storage = new Map(Object.entries(opts.storage || {}));
+  const localStorage = { getItem: (key) => storage.get(key) ?? null, setItem: (key, value) => storage.set(key, value) };
   let html = readFileSync('src/vitalshift/web/dashboard.html', 'utf8');
   for (const [token, file] of [['__RESULTS_JS__', 'results.html'], ['__EXPLORER_JS__', 'explorer.html']]) {
     if (html.includes(token)) html = html.replace(token, readFileSync(`src/vitalshift/web/${file}`, 'utf8'));
@@ -82,10 +103,15 @@ export function loadDashboard(study, hash = '') {
   const script = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((match) => match[1]).join('\n');
   vm.runInNewContext(script, { document, window, location, history, localStorage, Node: Element, URLSearchParams, requestAnimationFrame: window.requestAnimationFrame });
   return {
-    document, location, events,
+    document, location, events, storage,
     all: () => descendants(root),
     button: (label) => descendants(root).find((node) => node.tagName === 'button' && node.textContent === label),
     group: (label) => descendants(root).find((node) => node.attributes['aria-label'] === label),
+    byTag: (tag) => descendants(root).filter((node) => node.tagName === tag),
+    triggerHashChange: (nextHash) => {
+      location.hash = nextHash;
+      events.hashchange?.();
+    },
   };
 }
 
