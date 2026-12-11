@@ -55,9 +55,9 @@ test('policy draws replay exactly from the same seed and actions', () => {
 
 test('confidence intervals are available through a keyboard disclosure', () => {
   const page = loadDashboard(sampleStudy());
-  const details = page.all().filter((node) => node.tagName === 'details');
-  assert.ok(details.length >= 9);
-  assert.match(details[0].textContent, /95% CI/);
+  const summaries = page.byTag('summary').filter((node) => node.getAttribute('data-row') !== null);
+  assert.equal(summaries.length, 9);
+  for (const summary of summaries) assert.match(summary.parentElement.textContent, /95% CI/);
 });
 
 test('theme toggle switches dark and light modes and persists to storage', () => {
@@ -83,6 +83,15 @@ test('saved theme and URL theme parameter initialize theme mode', () => {
   const hashTheme = loadDashboard(sampleStudy(), '#theme=light&train=routine_sparse');
   assert.equal(hashTheme.document.documentElement.getAttribute('data-theme'), 'light');
   assert.equal(hashTheme.storage.get('vitalshift-theme'), undefined);
+});
+
+test('system theme initializes the dashboard unless a saved or shared theme overrides it', () => {
+  const preferred = loadDashboard(sampleStudy(), { colorScheme: 'light' });
+  assert.equal(preferred.document.documentElement.getAttribute('data-theme'), 'light');
+  const saved = loadDashboard(sampleStudy(), { colorScheme: 'light', storage: { 'vitalshift-theme': 'dark' } });
+  assert.equal(saved.document.documentElement.getAttribute('data-theme'), 'dark');
+  const shared = loadDashboard(sampleStudy(), { colorScheme: 'light', hash: '#theme=dark' });
+  assert.equal(shared.document.documentElement.getAttribute('data-theme'), 'dark');
 });
 
 test('URL hash ignores invalid parameters and responds to hashchange', () => {
@@ -120,6 +129,28 @@ test('policy presets, sliders, and redraw measurements update explorer state cle
   assert.match(page.document.getElementById('status').textContent, /draw 2/);
 });
 
+test('paired observation tracks share a trajectory and reproduce the sparse reference marks', () => {
+  const study = sampleStudy();
+  study.explorer.sites.routine_dense = { base_rates: [0.9, 0.9, 0.9], informativeness: 0 };
+  study.explorer.sites.routine_sparse = { base_rates: [0.05, 0.05, 0.05], informativeness: 0 };
+  const page = loadDashboard(study);
+  const track = (name) => page.all().find((node) => node.getAttribute('data-policy-track') === name);
+  const marks = (name) => track(name).children.filter((node) => node.getAttribute('data-measurement') === '');
+  const xValues = (name) => marks(name).map((node) => node.getAttribute('x'));
+  const curve = (name) => track(name).children.find((node) => node.tagName === 'polyline').getAttribute('points');
+  const reference = xValues('reference');
+  page.button('B routine dense').click();
+  const denseCurve = curve('selected');
+  assert.ok(marks('selected').length > marks('reference').length);
+  assert.deepEqual(xValues('reference'), reference);
+  page.button('C routine sparse').click();
+  assert.equal(curve('selected'), denseCurve);
+  assert.deepEqual(xValues('selected'), xValues('reference'));
+  page.button('Redraw measurements').click();
+  assert.equal(curve('selected'), denseCurve);
+  assert.deepEqual(xValues('selected'), xValues('reference'));
+});
+
 test('missing cells, empty explorer patients, and sparse calibration bins degrade gracefully', () => {
   const missingCells = loadDashboard({ label: 'simulated' });
   assert.match(missingCells.document.getElementById('app').textContent, /No study results yet/);
@@ -131,9 +162,33 @@ test('missing cells, empty explorer patients, and sparse calibration bins degrad
   }
   const page = loadDashboard(edge);
   assert.match(page.document.getElementById('app').textContent, /No example patient timelines/);
+  assert.match(page.document.getElementById('app').textContent, /No probability bins contain at least 30 pooled predictions/);
   const svgs = page.byTag('svg');
   assert.ok(svgs.length > 0);
   assert.ok(svgs.every((svg) => !String(svg.getAttribute('viewBox') || '').includes('NaN')));
+});
+
+test('matrix curve inspector opens for a cell, syncs URL, and restores focus on close or Escape', () => {
+  const page = loadDashboard(sampleStudy());
+  const inspect = page.all().find(
+    (node) => node.tagName === 'button' && node.getAttribute('aria-label') === 'Inspect curves: A escalation to B routine dense',
+  );
+  assert.ok(inspect);
+  inspect.click();
+  assert.equal(page.document.activeElement?.getAttribute('id'), 'matrix-inspector-head');
+  assert.match(page.location.hash, /test=routine_dense/);
+  const inspector = page.all().find((node) => node.getAttribute('class') === 'matrix-inspector');
+  assert.ok(inspector);
+  assert.match(inspector.textContent, /Train A escalation · test B routine dense/);
+  inspector.keydown('Escape');
+  assert.equal(page.document.getElementById('matrix-inspector-head'), undefined);
+  assert.equal(page.document.activeElement?.getAttribute('id'), 'interval-0-1');
+
+  const restored = loadDashboard(sampleStudy(), '#train=routine_dense&metric=ece&test=routine_sparse');
+  assert.ok(restored.document.getElementById('matrix-inspector-head'));
+  restored.button('Close inspector').click();
+  assert.equal(restored.document.getElementById('matrix-inspector-head'), undefined);
+  assert.equal(restored.document.activeElement?.getAttribute('id'), 'interval-1-2');
 });
 
 test('keyboard navigation moves focus across segmented controls, matrix cells, and chart panels', () => {
@@ -148,7 +203,7 @@ test('keyboard navigation moves focus across segmented controls, matrix cells, a
   siteButtons[2].keydown('Home');
   assert.equal(page.document.activeElement, siteButtons[0]);
 
-  const summaries = page.byTag('summary');
+  const summaries = page.byTag('summary').filter((node) => node.getAttribute('data-row') !== null);
   assert.equal(summaries.length, 9);
   summaries[0].focus();
   summaries[0].keydown('ArrowRight');
@@ -183,7 +238,7 @@ test('accessibility roles, captions, headers, and descriptions are present', () 
   assert.equal(page.byTag('caption').length, 1);
   assert.equal(page.byTag('caption')[0].getAttribute('class'), 'sr');
   const chartSvgs = page.byTag('svg').filter((svg) => svg.getAttribute('role') === 'img');
-  assert.equal(chartSvgs.length, 10);
+  assert.equal(chartSvgs.length, 11);
   for (const svg of chartSvgs) {
     assert.equal(svg.getAttribute('tabindex'), '0');
     assert.ok(svg.getAttribute('aria-label'));
@@ -199,10 +254,10 @@ test('matrix, ROC, calibration, and shift visualizations reflect study data fait
   const page = loadDashboard(study);
   const rows = page.byTag('tr').slice(1);
   assert.equal(rows.length, 3);
-  assert.equal(rows[0].getAttribute('aria-current'), 'row');
+  assert.equal(rows[0].getAttribute('aria-current'), 'true');
   assert.equal(rows[0].getAttribute('class'), 'active-row');
   assert.match(rows[0].textContent, /0\.712/);
-  const diagCells = page.byTag('td').filter((td) => td.getAttribute('class') === 'diag');
+  const diagCells = page.byTag('td').filter((td) => String(td.getAttribute('class') || '').includes('diag'));
   assert.equal(diagCells.length, 3);
 
   page.button('ECE').click();
@@ -219,4 +274,22 @@ test('matrix, ROC, calibration, and shift visualizations reflect study data fait
   const foot = page.document.getElementById('foot').textContent;
   assert.match(foot, /Synthetic data only/);
   assert.match(foot, /Seeds 10 to 11/);
+});
+
+test('shift interval plots avoid colliding axis ticks and provide exact interval disclosures', () => {
+  const study = sampleStudy();
+  study.shift[0].ece_rise = { mean: 0.006, low: -0.008, high: 0.012 };
+  study.shift[1].ece_rise = { mean: 0.055, low: 0.025, high: 0.116 };
+  const page = loadDashboard(study);
+  const eceChart = page.byTag('svg').find((svg) => svg.getAttribute('aria-label') === 'ECE rise at other sites');
+  const ticks = eceChart.children.filter((node) => node.getAttribute('data-axis-tick') === '');
+  const xs = ticks.map((node) => Number(node.getAttribute('x')));
+  assert.ok(xs.length >= 2);
+  for (let i = 1; i < xs.length; i += 1) {
+    assert.ok(xs[i] - xs[i - 1] >= 44, `ticks too close: ${xs.join(', ')}`);
+  }
+  const shiftDetails = page.byTag('details').filter((node) => node.getAttribute('class') === 'shift-values');
+  assert.equal(shiftDetails.length, 2);
+  assert.match(shiftDetails[1].textContent, /0\.006/);
+  assert.match(shiftDetails[1].textContent, /95% CI -0\.008 to 0\.012/);
 });

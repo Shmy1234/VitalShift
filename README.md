@@ -4,7 +4,7 @@ Does an early-warning model learn physiology, or the measurement habits of the h
 
 Research use only. Every number below comes from synthetic patients; none is clinical evidence.
 
-![VitalShift results dashboard showing cross-site matrix and ROC small multiples in dark mode](docs/images/dashboard-dark.png)
+![VitalShift observation research lab dashboard showing paired measurement schedules and cross-site performance in dark mode](docs/images/dashboard-dark.png)
 
 ## Problem
 
@@ -66,11 +66,11 @@ What this shows and does not show:
 
 ## Dashboard views
 
-The static dashboard supports dark and light themes, URL hash state (`#train=...&metric=...`), keyboard navigation across segmented controls, matrix cells and chart panels, and responsive layouts verified at 1280px desktop and 375px mobile with zero horizontal overflow.
+The static dashboard follows an observation-research-lab layout with dark and light themes (`prefers-color-scheme` default, persisted toggle, `#theme=` override), URL hash state (`#train=...&metric=...&test=...`), landmark navigation, a paired single-trajectory observation schedule comparison, an inline matrix curve inspector, exact shift interval disclosures, and stacked mobile matrix cards. Verified in Playwright Chrome with axe-core (0 violations) and keyboard checks at 1440px desktop and 375px mobile in both themes with zero horizontal overflow.
 
-| Light mode (1280px desktop) | Mobile layout (375px dark) |
+| Light mode (1440px desktop) | Mobile layout (375px dark) |
 |---|---|
-| ![VitalShift results dashboard in light mode](docs/images/dashboard-light.png) | ![VitalShift results dashboard on 375px mobile viewport](docs/images/dashboard-mobile.png) |
+| ![VitalShift observation research lab dashboard in light mode](docs/images/dashboard-light.png) | ![VitalShift observation research lab dashboard on 375px mobile viewport](docs/images/dashboard-mobile.png) |
 
 ## Limitations
 
@@ -81,4 +81,4 @@ The static dashboard supports dark and light themes, URL hash state (`#train=...
 
 ## Status
 
-v2 polish: simulator, evaluation, cross-site study, accessible dark/light/mobile dashboard, expanded Python and Node test suites, and rendered dashboard screenshots. See `PROGRESS.md` for what is verified and what is not.
+v3 design: simulator, evaluation, cross-site study, observation-research-lab dark/light/mobile dashboard with paired schedule explorer and matrix curve inspector, Python and Node test suites, Playwright and axe-core checks, and refreshed dashboard screenshots. See `PROGRESS.md` for what is verified and what is not.

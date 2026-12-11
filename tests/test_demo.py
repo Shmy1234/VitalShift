@@ -20,7 +20,7 @@ def test_render_dashboard_inlines_data_safely() -> None:
     assert "__RESULTS_JS__" not in page
     assert "__EXPLORER_JS__" not in page
     assert "<style>" in page
-    assert "function timelines()" in page
+    assert "function timelines(" in page
     match = re.search(r'<script id="study" type="application/json">(.*?)</script>', page, re.S)
     assert match is not None
     assert json.loads(match.group(1)) == payload
