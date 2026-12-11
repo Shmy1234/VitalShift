@@ -53,7 +53,7 @@ a:hover { text-decoration-thickness: .13em; }
 .masthead { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 76px; border-bottom: 1px solid var(--border); }
 .brand { display: flex; align-items: center; gap: 12px; font-size: 19px; font-weight: 650; letter-spacing: -.03em; }
 .brand svg { color: var(--accent); width: 36px; }
-.intro { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 32px 48px; align-items: end; padding-block: clamp(32px, 5vw, 72px) clamp(32px, 4vw, 56px); }
+.intro { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 32px 48px; align-items: end; padding-block: clamp(32px, 4vw, 56px) clamp(28px, 3vw, 44px); }
 .eyebrow { color: var(--accent); font: 600 12px/1.4 var(--mono); letter-spacing: .075em; text-transform: uppercase; margin: 0 0 14px; }
 h1, h2, h3, p { margin-top: 0; }
 h1, h2 { font-family: var(--display); font-weight: 500; }
@@ -66,6 +66,7 @@ h3 { margin-bottom: 8px; font-size: 17px; line-height: 1.3; letter-spacing: -.02
 .intro-context .study-label { margin: 0; }
 .study-label span { border-radius: 4px; padding: 3px 8px; background: var(--brand-subtle); color: var(--accent); font: 600 12px/1.45 var(--mono); }
 section { min-width: 0; margin: 0; padding-block: 36px 48px; border-block-start: 1px solid var(--border); }
+#app > section:first-child { padding-top: 28px; }
 .cap, .caption { color: var(--muted); max-width: 75ch; margin-bottom: 16px; }
 .cap { font-size: 15px; }
 .caption { font-size: 14px; }
@@ -107,8 +108,26 @@ td.diag { outline: 1px dashed var(--control-border); outline-offset: -5px; }
 tr.active-row th { color: var(--accent); box-shadow: inset 3px 0 0 var(--accent); }
 details { margin-top: 6px; color: var(--muted); font-size: 14px; }
 summary { cursor: pointer; min-height: 36px; padding-block: 7px; }
-.explorer { display: grid; grid-template-columns: minmax(232px, 1fr) minmax(0, 2.2fr); gap: 24px; }
+.explorer { display: grid; grid-template-columns: minmax(0, 1.95fr) minmax(240px, 1fr); gap: 16px 24px; }
 .explorer > div { min-width: 0; }
+.policy-bar, .explorer-details { grid-column: 1 / -1; }
+.policy-bar { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 12px; }
+.policy-presets .toolbar-label { margin-bottom: 6px; }
+.comparison { border: 1px solid var(--border); background: var(--surface-2); border-radius: var(--radius); padding: 18px; }
+.comparison-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 16px; margin-bottom: 12px; }
+.comparison-heading h3 { margin: 0; }
+.comparison-heading span { color: var(--accent); font-size: 12px; text-transform: uppercase; letter-spacing: .06em; }
+.comparison-plot { max-width: 640px; margin-inline: auto; }
+.comparison-plot .track-title { font-weight: 650; fill: var(--text); }
+.comparison > .caption { margin-block: 10px 0; }
+.measurement-times { margin-top: 0; }
+.measurement-times h4 { margin: 8px 0 4px; }
+.measurement-times p { margin-block: 0 4px; overflow-wrap: anywhere; }
+.explorer-settings { padding: 18px 20px; border: 1px solid var(--border); background: var(--surface); border-radius: var(--radius); }
+.explorer-settings .caption { margin-block: 12px 0; }
+.explorer-details { margin: 0; border-block: 1px solid var(--border); }
+.explorer-details > summary { padding: 12px 4px; }
+.explorer-details > .grid2 { padding-bottom: 12px; }
 .slider { margin-block: 12px; }
 .slider label { display: flex; justify-content: space-between; gap: 8px; font-size: 14px; }
 input[type=range] { width: 100%; accent-color: var(--accent); margin: 0; min-height: 36px; }
@@ -127,6 +146,11 @@ footer p { max-width: 75ch; }
   .intro-context p { max-width: 58ch; }
   section { padding-block: 28px 36px; }
   .explorer, .grid3, .grid2 { grid-template-columns: minmax(0, 1fr); }
+  .comparison { padding: 12px; }
+  .comparison-heading h3 { max-width: 22ch; }
+  .policy-presets { width: 100%; }
+  .policy-presets .seg { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .policy-presets button { padding-inline: 6px; }
   .grid3, .grid2 { gap: 24px; }
   .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .tile:nth-child(3) { border-inline-start: 0; }

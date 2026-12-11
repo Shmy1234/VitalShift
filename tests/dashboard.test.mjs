@@ -55,9 +55,9 @@ test('policy draws replay exactly from the same seed and actions', () => {
 
 test('confidence intervals are available through a keyboard disclosure', () => {
   const page = loadDashboard(sampleStudy());
-  const details = page.all().filter((node) => node.tagName === 'details');
-  assert.ok(details.length >= 9);
-  assert.match(details[0].textContent, /95% CI/);
+  const summaries = page.byTag('summary').filter((node) => node.getAttribute('data-row') !== null);
+  assert.equal(summaries.length, 9);
+  for (const summary of summaries) assert.match(summary.parentElement.textContent, /95% CI/);
 });
 
 test('theme toggle switches dark and light modes and persists to storage', () => {
@@ -129,6 +129,28 @@ test('policy presets, sliders, and redraw measurements update explorer state cle
   assert.match(page.document.getElementById('status').textContent, /draw 2/);
 });
 
+test('paired observation tracks share a trajectory and reproduce the sparse reference marks', () => {
+  const study = sampleStudy();
+  study.explorer.sites.routine_dense = { base_rates: [0.9, 0.9, 0.9], informativeness: 0 };
+  study.explorer.sites.routine_sparse = { base_rates: [0.05, 0.05, 0.05], informativeness: 0 };
+  const page = loadDashboard(study);
+  const track = (name) => page.all().find((node) => node.getAttribute('data-policy-track') === name);
+  const marks = (name) => track(name).children.filter((node) => node.getAttribute('data-measurement') === '');
+  const xValues = (name) => marks(name).map((node) => node.getAttribute('x'));
+  const curve = (name) => track(name).children.find((node) => node.tagName === 'polyline').getAttribute('points');
+  const reference = xValues('reference');
+  page.button('B routine dense').click();
+  const denseCurve = curve('selected');
+  assert.ok(marks('selected').length > marks('reference').length);
+  assert.deepEqual(xValues('reference'), reference);
+  page.button('C routine sparse').click();
+  assert.equal(curve('selected'), denseCurve);
+  assert.deepEqual(xValues('selected'), xValues('reference'));
+  page.button('Redraw measurements').click();
+  assert.equal(curve('selected'), denseCurve);
+  assert.deepEqual(xValues('selected'), xValues('reference'));
+});
+
 test('missing cells, empty explorer patients, and sparse calibration bins degrade gracefully', () => {
   const missingCells = loadDashboard({ label: 'simulated' });
   assert.match(missingCells.document.getElementById('app').textContent, /No study results yet/);
@@ -157,7 +179,7 @@ test('keyboard navigation moves focus across segmented controls, matrix cells, a
   siteButtons[2].keydown('Home');
   assert.equal(page.document.activeElement, siteButtons[0]);
 
-  const summaries = page.byTag('summary');
+  const summaries = page.byTag('summary').filter((node) => node.getAttribute('data-row') !== null);
   assert.equal(summaries.length, 9);
   summaries[0].focus();
   summaries[0].keydown('ArrowRight');
@@ -192,7 +214,7 @@ test('accessibility roles, captions, headers, and descriptions are present', () 
   assert.equal(page.byTag('caption').length, 1);
   assert.equal(page.byTag('caption')[0].getAttribute('class'), 'sr');
   const chartSvgs = page.byTag('svg').filter((svg) => svg.getAttribute('role') === 'img');
-  assert.equal(chartSvgs.length, 10);
+  assert.equal(chartSvgs.length, 11);
   for (const svg of chartSvgs) {
     assert.equal(svg.getAttribute('tabindex'), '0');
     assert.ok(svg.getAttribute('aria-label'));
