@@ -60,41 +60,26 @@ test('confidence intervals are available through a keyboard disclosure', () => {
   for (const summary of summaries) assert.match(summary.parentElement.textContent, /95% CI/);
 });
 
-test('theme toggle switches dark and light modes and persists to storage', () => {
-  const page = loadDashboard(sampleStudy());
-  const toggle = page.document.getElementById('theme');
-  assert.equal(page.document.documentElement.getAttribute('data-theme'), 'dark');
-  assert.equal(toggle.textContent, 'Light');
-  assert.equal(toggle.getAttribute('aria-label'), 'Switch to light theme');
-  toggle.click();
-  assert.equal(page.document.documentElement.getAttribute('data-theme'), 'light');
-  assert.equal(toggle.textContent, 'Dark');
-  assert.equal(toggle.getAttribute('aria-label'), 'Switch to dark theme');
-  assert.equal(page.storage.get('vitalshift-theme'), 'light');
-  assert.match(page.document.getElementById('status').textContent, /light theme/);
-  toggle.click();
-  assert.equal(page.document.documentElement.getAttribute('data-theme'), 'dark');
-  assert.equal(page.storage.get('vitalshift-theme'), 'dark');
+test('the study opens on the matrix in a fixed palette', () => {
+  const page = loadDashboard(sampleStudy(), {
+    colorScheme: 'dark',
+    storage: { 'vitalshift-theme': 'dark' },
+    hash: '#theme=dark&train=routine_sparse',
+  });
+  assert.equal(page.document.getElementById('theme'), undefined);
+  assert.equal(page.document.documentElement.getAttribute('data-theme'), null);
+  assert.doesNotMatch(page.location.hash, /theme=/);
+  assert.match(page.location.hash, /train=routine_sparse/);
+  assert.match(page.document.getElementById('app').children[0].textContent, /Train and test across sites/);
 });
 
-test('saved theme and URL theme parameter initialize theme mode', () => {
-  const restored = loadDashboard(sampleStudy(), { storage: { 'vitalshift-theme': 'light' } });
-  assert.equal(restored.document.documentElement.getAttribute('data-theme'), 'light');
-  const hashTheme = loadDashboard(sampleStudy(), '#theme=light&train=routine_sparse');
-  assert.equal(hashTheme.document.documentElement.getAttribute('data-theme'), 'light');
-  assert.equal(hashTheme.storage.get('vitalshift-theme'), undefined);
-  assert.match(hashTheme.location.hash, /theme=light/);
-  hashTheme.button('Dark').click();
-  assert.match(hashTheme.location.hash, /theme=dark/);
-});
-
-test('system theme initializes the dashboard unless a saved or shared theme overrides it', () => {
-  const preferred = loadDashboard(sampleStudy(), { colorScheme: 'light' });
-  assert.equal(preferred.document.documentElement.getAttribute('data-theme'), 'light');
-  const saved = loadDashboard(sampleStudy(), { colorScheme: 'light', storage: { 'vitalshift-theme': 'dark' } });
-  assert.equal(saved.document.documentElement.getAttribute('data-theme'), 'dark');
-  const shared = loadDashboard(sampleStudy(), { colorScheme: 'light', hash: '#theme=dark' });
-  assert.equal(shared.document.documentElement.getAttribute('data-theme'), 'dark');
+test('an unavailable train/test pair is distinct from a low score', () => {
+  const study = sampleStudy();
+  study.cells = study.cells.filter((cell) => cell.train !== 'escalation' || cell.test !== 'routine_dense');
+  const page = loadDashboard(study, '#train=escalation&test=routine_dense');
+  assert.equal(page.document.getElementById('matrix-inspector-head'), undefined);
+  assert.match(page.document.getElementById('app').textContent, /No study data/);
+  assert.ok(page.document.getElementById('interval-0-0'));
 });
 
 test('URL hash ignores invalid parameters and responds to hashchange', () => {

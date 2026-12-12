@@ -25,15 +25,15 @@ function unitPlot(label, description, xLabel, yLabel, draw, max = 1) {
   return svg;
 }
 
-function tiles() {
+function transferNotes() {
   const std = study.shift.find((r) => r.train === state.train && r.method === "standard");
   const rnd = study.shift.find((r) => r.train === state.train && r.method === "randomized");
   const mit = study.mitigation.find((r) => r.train === state.train);
-  const home = cell(state.train, "standard", state.train).auroc;
-  const inSite = sites().map((site) => cell(site, "standard", site).auroc.mean).filter(Number.isFinite);
-  const tile = (k, i, note) => h("div", { class: "tile" }, h("div", { class: "k" }, k), h("div", { class: "v" }, sgn(i.mean)), h("div", { class: "ci" }, ci(i)), note ? h("div", { class: "ci" }, note) : null);
-  return h("section", { id: "results", tabindex: "-1", "aria-labelledby": "t-head" },
-    h("h2", { id: "t-head" }, "Performance across sites"),
+  const home = cell(state.train, "standard", state.train)?.auroc;
+  const inSite = sites().map((site) => cell(site, "standard", site)?.auroc.mean).filter(Number.isFinite);
+  const row = (k, i) => h("div", {}, h("dt", {}, k), h("dd", {}, h("strong", { class: "mono" }, sgn(i.mean)), h("span", {}, ci(i))));
+  return h("section", { id: "results", class: "analysis", tabindex: "-1", "aria-labelledby": "t-head" },
+    h("h2", { id: "t-head" }, "Transfer findings"),
     h("div", { class: "toolbar" }, h("span", { class: "toolbar-label" }, "Training site"),
       seg("Training site", sites().map((n) => [n, SITE_LABEL[n]]), state.train, (v) => {
         state.train = v;
@@ -41,15 +41,22 @@ function tiles() {
         render();
         announce(`Selected training site ${SITE_LABEL[v]}`);
       })),
-    h("p", { class: "cap" }, `Simulated mean over ${study.seeds.length} seeds with bootstrap 95% intervals. In-site held-out AUROC (standard): ${f3(home.mean)}. A positive drop means AUROC was lower at the other sites.`),
-    h("div", { class: "tiles" },
-      tile("AUROC drop, standard training", std.auroc_drop),
-      tile("AUROC drop, policy-randomized", rnd.auroc_drop),
-      tile("AUROC drop removed by randomization", mit.auroc_drop_reduction, "paired per seed; positive helps"),
-      tile("ECE rise removed by randomization", mit.ece_rise_reduction, "calibration error, paired per seed")),
-    inSite.length ? h("p", { class: "caption result-context" },
-      `In-site standard AUROC ranged from ${f3(Math.min(...inSite))} to ${f3(Math.max(...inSite))} across the synthetic sites. `,
-      state.train === "routine_sparse" && std.auroc_drop.mean < 0 ? "Site C scored higher at the other sites, so its standard AUROC drop is negative." : null) : null);
+    h("p", { class: "caption" }, `Simulated over ${study.seeds.length} seeds. Positive AUROC drop means lower AUROC at other sites.`),
+    h("dl", { class: "findings" },
+      row("Standard AUROC drop", std.auroc_drop),
+      row("Policy-randomized AUROC drop", rnd.auroc_drop),
+      row("AUROC drop removed (paired)", mit.auroc_drop_reduction),
+      row("ECE rise removed (paired)", mit.ece_rise_reduction)),
+    h("p", { class: "caption result-context" },
+      `Held-out AUROC at the selected site was ${f3(home?.mean)} with standard training.`,
+      inSite.length ? ` Across sites it ranged from ${f3(Math.min(...inSite))} to ${f3(Math.max(...inSite))}.` : null,
+      state.train === "routine_sparse" && std.auroc_drop.mean < 0 ? " Site C scored higher at the other sites, so its standard AUROC drop is negative." : null,
+      mit.auroc_drop_reduction.low <= 0 && mit.auroc_drop_reduction.high >= 0 ? " The paired AUROC interval includes zero." : null));
+}
+
+function siteHeading(site) {
+  const [letter, ...policy] = SHORT[site].split(" ");
+  return [h("span", { class: "site-letter" }, `Site ${letter}`), h("span", { class: "site-policy" }, policy.join(" "))];
 }
 
 function matrix() {
@@ -64,7 +71,7 @@ function matrix() {
   const focusCell = (r, c) => {
     const row = grid[(r + all.length) % all.length];
     const target = row && row[(c + all.length) % all.length];
-    if (target) target.focus();
+    target?.focus();
   };
   const onCellKey = (r, c) => (event) => {
     if (event.key === "ArrowRight") { if (event.preventDefault) event.preventDefault(); focusCell(r, c + 1); }
@@ -75,8 +82,12 @@ function matrix() {
     else if (event.key === "End") { if (event.preventDefault) event.preventDefault(); focusCell(r, all.length - 1); }
   };
   const rows = all.map((train, r) => h("tr", { role: "row", class: train === state.train ? "active-row" : null, "aria-current": train === state.train ? "true" : null },
-    h("th", { role: "rowheader", id: `train-${r}`, scope: "row" }, h("span", { class: "compact-label" }, "Train · "), SHORT[train]),
+    h("th", { role: "rowheader", id: `train-${r}`, scope: "row" }, siteHeading(train)),
     all.map((test, c) => {
+      const headers = `train-${r} test-${c}`;
+      if (!hasPair(train, test)) {
+        return h("td", { role: "cell", headers, class: "missing" }, "No study data");
+      }
       const parts = study.methods.map((m) => {
         const val = cell(train, m, test)[state.metric];
         return h("div", { class: "row" }, h("span", {}, m === "standard" ? "std" : "rand"), h("span", {}, f3(val.mean)));
@@ -100,23 +111,25 @@ function matrix() {
         announce(`Showing ROC and calibration for ${SHORT[train]} to ${SHORT[test]}`);
       } } }, "Inspect curves");
       const cellClass = [train === test ? "diag" : "", selected ? "selected" : ""].filter(Boolean).join(" ") || null;
-      return h("td", { role: "cell", headers: `train-${r} test-${c}`, class: cellClass, style: Number.isFinite(mean) ? `background:${shade(mean)}` : null },
-        h("span", { class: "compact-label", "aria-hidden": "true" }, `Test · ${SHORT[test]}${train === test ? " (in-site)" : ""}`),
+      return h("td", { role: "cell", headers, class: cellClass, style: Number.isFinite(mean) ? `--cell-fill:${shade(mean)}` : null },
         parts, h("details", { open: selected ? "" : null }, sum, intervals, inspect));
     })));
+  const metricHelp = isA ? "AUROC measures discrimination. Higher is better." : "ECE is expected calibration error (10 equal-width bins). Lower is better.";
   return h("section", { id: "matrix", "aria-labelledby": "m-head" },
-    h("h2", { id: "m-head" }, "Train and test across sites"),
-    h("p", { class: "cap" }, `Simulated ${isA ? "AUROC (higher is better)" : "expected calibration error, 10 equal-width bins (lower is better)"}. Dashed borders mark held-out patients at the training site. Shading follows standard training. Open Intervals to see 95% confidence intervals and inspect curves.`),
-    h("div", { class: "toolbar" }, h("span", { class: "toolbar-label" }, "Metric"), seg("Metric", [["auroc", "AUROC"], ["ece", "ECE"]], state.metric, (v) => {
-      state.metric = v;
-      render();
-      announce(`Switched matrix metric to ${v === "auroc" ? "AUROC" : "ECE"}`);
-    })),
+    h("div", { class: "matrix-heading" },
+      h("h2", { id: "m-head" }, "Train and test across sites"),
+      h("div", { class: "toolbar" }, h("span", { class: "toolbar-label" }, "Metric"), seg("Metric", [["auroc", "AUROC"], ["ece", "ECE"]], state.metric, (v) => {
+        state.metric = v;
+        render();
+        announce(`Switched matrix metric to ${v === "auroc" ? "AUROC" : "ECE"}`);
+      }))),
+    h("p", { class: "cap" }, metricHelp + " Open a cell's intervals to compare the estimates and inspect its curves."),
     h("div", { class: "table-wrap", role: "region", "aria-label": "Cross-site matrix table", tabindex: "0" },
       h("table", { role: "table" }, h("caption", { class: "sr" }, `Train site by test site ${metricLabel} values`),
-        h("thead", { role: "rowgroup" }, h("tr", { role: "row" }, h("th", { role: "columnheader", scope: "col" }, "Train site / test site"),
-          all.map((t, c) => h("th", { role: "columnheader", id: `test-${c}`, scope: "col" }, SHORT[t])))),
+        h("thead", { role: "rowgroup" }, h("tr", { role: "row" }, h("th", { role: "columnheader", scope: "col" }, "Train / Test"),
+          all.map((t, c) => h("th", { role: "columnheader", id: `test-${c}`, scope: "col" }, siteHeading(t))))),
         h("tbody", { role: "rowgroup" }, rows))),
+    h("p", { class: "caption matrix-key" }, "std = standard training. rand = policy-randomized training. Dashed borders mark held-out, in-site results. Shading follows the standard estimate."),
     state.test ? matrixInspector(all, metricLabel) : null);
 }
 
@@ -153,9 +166,14 @@ function bindPanelKeys(charts) {
   });
 }
 
+function unavailablePanel(test) {
+  return h("div", { class: "panel" }, h("h3", {}, `Tested at ${SHORT[test]}`), h("p", { class: "caption" }, "No study data for this pair."));
+}
+
 function rocPanels(testSite) {
   const charts = [];
   const panels = (testSite ? [testSite] : sites()).map((test) => {
+    if (!hasPair(state.train, test)) return unavailablePanel(test);
     const std = cell(state.train, "standard", test);
     const rnd = cell(state.train, "randomized", test);
     const summary = `Standard AUROC ${f3(std.auroc.mean)}; policy-randomized AUROC ${f3(rnd.auroc.mean)}.`;
@@ -181,7 +199,7 @@ function rocPanels(testSite) {
 
 const MIN_BIN = 30;
 function calibrationPanels(testSite) {
-  const shown = (c) => c.calibration.filter((b) => b.count >= MIN_BIN);
+  const shown = (c) => c?.calibration.filter((b) => b.count >= MIN_BIN) ?? [];
   const allBins = sites().flatMap((t) => study.methods.flatMap((m) => shown(cell(state.train, m, t))));
   const values = allBins.flatMap((b) => [b.mean_prediction, b.observed_rate]);
   const peak = values.length ? Math.max(...values) : 0.5;
@@ -189,6 +207,7 @@ function calibrationPanels(testSite) {
   const maxCount = allBins.length ? Math.max(...allBins.map((b) => b.count)) : 1;
   const charts = [];
   const panels = (testSite ? [testSite] : sites()).map((test) => {
+    if (!hasPair(state.train, test)) return unavailablePanel(test);
     const std = cell(state.train, "standard", test);
     const rnd = cell(state.train, "randomized", test);
     const summary = `Standard ECE ${f3(std.ece.mean)}; policy-randomized ECE ${f3(rnd.ece.mean)}.`;
