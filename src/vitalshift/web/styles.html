@@ -132,6 +132,13 @@ summary { cursor: pointer; min-height: 36px; padding-block: 7px; }
 .comparison-heading span { color: var(--accent); font-size: 12px; text-transform: uppercase; letter-spacing: .06em; }
 .comparison-plot { max-width: 640px; margin-inline: auto; }
 .comparison-plot .track-title { font-weight: 650; fill: var(--text); }
+.replay { max-width: 640px; margin: 12px auto 0; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; border-block-start: 1px solid var(--border); padding-top: 12px; }
+.replay-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.replay-actions button:first-child { min-width: 72px; }
+.replay button[aria-disabled="true"] { color: var(--muted); cursor: default; background: var(--surface); }
+.replay-position { flex: 1 1 190px; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 8px; font-size: 14px; }
+.replay-position input { flex-basis: 100%; }
+.replay .caption { flex-basis: 100%; margin: 0; }
 .comparison > .caption { margin-block: 10px 0; }
 .measurement-times { margin-top: 0; }
 .measurement-times h4 { margin: 8px 0 4px; }

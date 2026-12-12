@@ -293,3 +293,26 @@ test('shift interval plots avoid colliding axis ticks and provide exact interval
   assert.match(shiftDetails[1].textContent, /0\.006/);
   assert.match(shiftDetails[1].textContent, /95% CI -0\.008 to 0\.012/);
 });
+
+test('replay scrubs and steps through the same paired marks on a fixed trajectory', () => {
+  const page = loadDashboard(sampleStudy());
+  const hour = page.document.getElementById('replay-hour');
+  const svg = page.group('Synthetic measurement comparison');
+  const visibleMarks = () => page.all().filter((node) =>
+    node.getAttribute('data-measurement') === '' && node.getAttribute('visibility') !== 'hidden');
+  const original = visibleMarks();
+  const curves = svg.children.flatMap((track) => track.children.filter((node) => node.tagName === 'polyline'));
+  const points = curves.map((curve) => curve.getAttribute('points'));
+  assert.match(hour.getAttribute('aria-valuetext'), /^Hour 47 of 47/);
+
+  page.button('Reset').click();
+  assert.match(hour.getAttribute('aria-valuetext'), /^Hour 0 of 47/);
+  assert.ok(visibleMarks().every((mark) => mark.getAttribute('x') === '22.6'));
+  page.button('Step').click();
+  assert.match(hour.getAttribute('aria-valuetext'), /^Hour 1 of 47/);
+
+  hour.value = '47';
+  hour.dispatch('input');
+  assert.deepEqual(visibleMarks(), original);
+  assert.deepEqual(curves.map((curve) => curve.getAttribute('points')), points);
+});

@@ -61,7 +61,7 @@ export function descendants(element) {
 export function loadDashboard(study, hashOrOptions = '') {
   const opts = typeof hashOrOptions === 'string' ? { hash: hashOrOptions } : (hashOrOptions || {});
   const hash = opts.hash ?? '';
-  const document = { activeElement: null };
+  const document = { activeElement: null, addEventListener() {}, removeEventListener() {} };
   const root = new Element('html', document);
   document.documentElement = root;
   document.createElement = (tag) => new Element(tag, document);
@@ -90,7 +90,10 @@ export function loadDashboard(study, hashOrOptions = '') {
   const events = {};
   const window = {
     scrollY: 0, scrollTo() {}, location,
-    matchMedia: () => ({ matches: opts.colorScheme === 'light' }),
+    matchMedia: (query) => ({
+      matches: query.includes('reduced-motion') ? Boolean(opts.reducedMotion) : opts.colorScheme === 'light',
+      addEventListener() {}, removeEventListener() {},
+    }),
     addEventListener: (name, handler) => { events[name] = handler; },
     requestAnimationFrame: (handler) => { handler(); },
   };

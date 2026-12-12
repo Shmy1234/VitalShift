@@ -112,6 +112,8 @@ function observationComparison(patients, samples) {
     { label: `${referenceLabel} (ref)`, values: reference, color: "var(--cobalt)", top: 110 }
   ];
   const counts = tracks.map(({ values }) => values.flat().filter(Boolean).length);
+  const marks = tracks.map(() => Array.from({ length: steps }, () => []));
+  const cursors = [];
   const description = `Same synthetic severity and hourly scale in both tracks. ${tracks.map(({ label }, i) => `${label}: ${counts[i]} measurements`).join(". ")}.`;
   const svg = s("svg", { class: "comparison-plot", viewBox: `0 0 ${width} ${height}`, role: "img", "aria-label": "Synthetic measurement comparison", tabindex: "0" }, s("desc", {}, description));
   const hours = [...new Set([0, 12, 24, 36, steps - 1].filter((hour) => hour < steps))];
@@ -120,7 +122,7 @@ function observationComparison(patients, samples) {
     const group = s("g", { "data-policy-track": index === 0 ? "selected" : "reference" },
       s("rect", { x: 0, y: top + 18, width, height: 76, rx: 4, fill: "var(--surface)" }),
       s("text", { x: left, y: top + 12, class: "track-title" }, label),
-      s("text", { x: right, y: top + 12, "text-anchor": "end" }, `${counts[index]} marks`));
+      s("text", { x: right, y: top + 12, "text-anchor": "end" }, `${counts[index]} total`));
     [hi, lo].forEach((value) => {
       group.append(s("line", { x1: left, y1: y(value), x2: right, y2: y(value), stroke: "var(--grid)" }));
       group.append(s("text", { x: left - 5, y: y(value) + 4, "text-anchor": "end" }, value));
@@ -128,14 +130,114 @@ function observationComparison(patients, samples) {
     for (const hour of hours) group.append(s("line", { x1: axis(hour), y1: top + 24, x2: axis(hour), y2: top + 89, stroke: "var(--grid)" }));
     if (patient.onset !== null) group.append(s("line", { x1: axis(patient.onset), y1: top + 24, x2: axis(patient.onset), y2: top + 89, stroke: "var(--standard)", "stroke-dasharray": "3 3" }));
     group.append(s("polyline", { points: patient.latent.map((v, hour) => `${axis(hour)},${y(v)}`).join(" "), fill: "none", stroke: "var(--text)", "stroke-width": 1.65 }));
+    const cursor = s("line", { x1: axis(0), x2: axis(0), y1: top + 66, y2: top + 90, stroke: "var(--text)", "stroke-width": 0.8, visibility: "hidden" });
+    cursors.push(cursor);
+    group.append(cursor);
     values.forEach((signals, hour) => signals.forEach((measured, signal) => {
-      if (measured) group.append(s("rect", { "data-measurement": "", x: axis(hour) - 1.4, y: top + 69 + signal * 7, width: 2.8, height: 4.5, rx: 1, fill: color }));
+      if (!measured) return;
+      const mark = s("rect", { "data-measurement": "", x: axis(hour) - 1.4, y: top + 69 + signal * 7, width: 2.8, height: 4.5, rx: 1, fill: color });
+      marks[index][hour].push(mark);
+      group.append(mark);
     }));
     svg.append(group);
   });
   for (const hour of hours) svg.append(s("text", { x: axis(hour), y: 219, "text-anchor": "middle" }, `${hour}h`));
   const onset = patient.onset === null ? "" : ` Dotted line marks simulated onset at ${patient.onset}h.`;
-  return { svg, caption: `The solid line shows hidden severity. Each tick marks a measurement. The three rows represent the three signals.${onset}`, tracks };
+  return { svg, caption: `The solid line shows hidden severity. Each tick marks a measurement. The three rows represent the three signals.${onset}`, tracks, axis, marks, cursors, counts, steps };
+}
+
+function observationReplay({ svg, tracks, axis, marks, cursors, counts, steps }) {
+  const last = steps - 1;
+  const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
+  const visibleCounts = [...counts];
+  let hour = last;
+  let timer = null;
+  let visible = true;
+  const readout = h("span", { class: "mono", "aria-hidden": "true" });
+  const scrubber = h("input", { id: "replay-hour", type: "range", min: 0, max: last, step: 1, "data-focus": "replay-hour",
+    on: { input: (event) => { pause(); showHour(Number(event.target.value)); } } });
+  const reducedNote = h("p", { class: "caption", id: "reduced-replay" }, "Playback is off with reduced motion. Step or choose an hour.");
+  const play = button("replay-play", "Play", () => {
+    if (motion.matches || !visible || document.hidden) return;
+    if (timer !== null) {
+      pause();
+      return;
+    }
+    if (hour === last) showHour(0);
+    play.textContent = "Pause";
+    timer = window.setInterval(() => {
+      if (document.hidden) {
+        pause();
+        return;
+      }
+      showHour(hour + 1);
+      if (hour === last) pause();
+    }, 120);
+  });
+  const step = button("replay-step", "Step", () => {
+    pause();
+    if (hour < last) showHour(hour + 1);
+  });
+  const reset = button("replay-reset", "Reset", () => { pause(); showHour(0); });
+  focusables.set("replay-hour", scrubber);
+
+  function pause() {
+    if (timer === null) return;
+    window.clearInterval(timer);
+    timer = null;
+    play.textContent = "Play";
+  }
+
+  function showHour(next) {
+    const forward = next >= hour;
+    marks.forEach((track, index) => {
+      for (let i = Math.min(hour, next) + 1; i <= Math.max(hour, next); i++) {
+        for (const mark of track[i]) mark.setAttribute("visibility", forward ? "visible" : "hidden");
+        visibleCounts[index] += track[i].length * (forward ? 1 : -1);
+      }
+    });
+    hour = next;
+    for (const cursor of cursors) {
+      cursor.setAttribute("x1", axis(hour));
+      cursor.setAttribute("x2", axis(hour));
+      cursor.setAttribute("visibility", hour === last ? "hidden" : "visible");
+    }
+    const time = `Hour ${hour} of ${last}`;
+    readout.textContent = time;
+    scrubber.value = String(hour);
+    scrubber.setAttribute("aria-valuetext", `${time}. ${tracks.map(({ label }, index) => `${label}: ${visibleCounts[index]} marks`).join(". ")}.`);
+    step.setAttribute("aria-disabled", String(hour === last));
+  }
+
+  function updateMotion() {
+    if (motion.matches) pause();
+    play.setAttribute("aria-disabled", String(motion.matches));
+    play.setAttribute("aria-describedby", motion.matches ? "reduced-replay" : "");
+    reducedNote.hidden = !motion.matches;
+  }
+
+  const observer = window.IntersectionObserver ? new window.IntersectionObserver(([entry]) => {
+    visible = entry.isIntersecting;
+    if (!visible) pause();
+  }) : null;
+  observer?.observe(svg);
+  const onVisibility = () => { if (document.hidden) pause(); };
+  document.addEventListener("visibilitychange", onVisibility);
+  motion.addEventListener("change", updateMotion);
+  updateMotion();
+  showHour(last);
+  return {
+    controls: h("div", { class: "replay", role: "group", "aria-label": "Measurement replay" },
+      h("div", { class: "replay-actions" }, play, step, reset),
+      h("div", { class: "replay-position" }, h("label", { for: "replay-hour" }, "Replay hour"), readout, scrubber),
+      reducedNote),
+    dispose() {
+      pause();
+      observer?.disconnect();
+      document.removeEventListener("visibilitychange", onVisibility);
+      motion.removeEventListener("change", updateMotion);
+    }
+  };
 }
 
 function observationDetails(comparison) {
@@ -191,21 +293,24 @@ function setPreset(name) {
 
 let plotsHost = null;
 let comparisonHost = null;
+let replay = null;
 
 function drawPlots(measurementOpen = comparisonHost.querySelector?.("details")?.open) {
   withFocus(() => {
+    replay?.dispose();
     const patients = study.explorer.patients?.filter((patient) => patient.latent?.length) || [];
     const samples = patients.length ? sampleObservations(patients, state.policy) : [];
     const curves = rateCurves();
     const timelineNodes = timelines(patients, samples);
     bindPanelKeys([curves, ...timelineNodes.filter((n) => n.tagName === "svg")]);
     const comparison = patients.length ? observationComparison(patients, samples) : null;
+    replay = comparison?.steps > 1 ? observationReplay(comparison) : null;
     const measurementDetails = comparison ? observationDetails(comparison) : null;
     if (measurementOpen && measurementDetails) measurementDetails.setAttribute("open", "");
     comparisonHost.replaceChildren(
       h("div", { class: "comparison-heading" }, h("h3", {}, "One trajectory, two measurement schedules"),
         h("span", { class: "mono" }, "Simulated")),
-      ...(comparison ? [comparison.svg, h("p", { class: "caption" }, comparison.caption), measurementDetails] :
+      ...(comparison ? [comparison.svg, replay?.controls, h("p", { class: "caption" }, comparison.caption), measurementDetails] :
         [h("p", { class: "caption" }, "No example patient timelines in this study.")]));
     plotsHost.replaceChildren(
       h("div", { class: "panel" }, h("h3", {}, "Probability a signal is measured in a given hour"), curves),
