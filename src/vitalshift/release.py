@@ -49,8 +49,10 @@ def _digest(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-RELEASE_FILES = frozenset({"index.html", "study.json", MANIFEST})
+EXPECTED_FILES = frozenset({"index.html", "study.json"})
+RELEASE_FILES = frozenset({*EXPECTED_FILES, MANIFEST})
 ZIP_ENTRIES = frozenset({*RELEASE_FILES, "LICENSE", "OFFLINE.txt"})
+SHA256 = re.compile(r"[0-9a-f]{64}")
 SIDECAR = re.compile(r"[0-9a-f]{64}  \S+\n")
 REPARSE_POINT = 0x400
 
@@ -136,19 +138,61 @@ def build_release(out_dir: Path, seed: int, config: ExperimentConfig) -> dict[st
     return manifest
 
 
+def _load_json_object(path: Path, label: str) -> dict[str, Any]:
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as error:
+        raise ReleaseError(f"invalid {label} in {path.parent}") from error
+    if not isinstance(data, dict):
+        raise ReleaseError(f"invalid {label} in {path.parent}")
+    return data
+
+
 def verify_release(out_dir: Path) -> dict[str, Any]:
     path = out_dir / MANIFEST
-    if not path.is_file():
+    if _is_link(path) or not path.is_file():
         raise ReleaseError(f"missing {MANIFEST} in {out_dir}")
-    manifest: dict[str, Any] = json.loads(path.read_text(encoding="utf-8"))
-    if manifest.get("label") != "simulated" or manifest.get("format") != FORMAT:
+    manifest = _load_json_object(path, MANIFEST)
+    fmt = manifest.get("format")
+    if manifest.get("label") != "simulated" or type(fmt) is not int or fmt != FORMAT:
         raise ReleaseError("manifest is not a simulated release of a supported format")
-    for name, expected in manifest["files"].items():
+    disclaimer = manifest.get("disclaimer")
+    seed = manifest.get("seed")
+    config = manifest.get("config")
+    if (
+        not isinstance(disclaimer, str)
+        or not disclaimer.strip()
+        or type(seed) is not int
+        or not isinstance(config, dict)
+    ):
+        raise ReleaseError("manifest is missing required simulated provenance metadata")
+    files = manifest.get("files")
+    if not isinstance(files, dict) or set(files) != EXPECTED_FILES:
+        raise ReleaseError("manifest files list is incomplete or unexpected")
+    for name, expected in files.items():
+        if not isinstance(expected, str) or not SHA256.fullmatch(expected):
+            raise ReleaseError(f"manifest digest for {name} is malformed")
         target = out_dir / name
-        if not target.is_file() or _digest(target) != expected:
+        if _is_link(target) or not target.is_file() or _digest(target) != expected:
             raise ReleaseError(f"{name} is missing or does not match the manifest")
-    if not all(c["passed"] for c in manifest["leakage"]):
-        raise ReleaseError("manifest records failed leakage checks")
+    leakage = manifest.get("leakage")
+    if (
+        not isinstance(leakage, list)
+        or not leakage
+        or not all(
+            isinstance(c, dict) and isinstance(c.get("name"), str) and c.get("passed") is True
+            for c in leakage
+        )
+    ):
+        raise ReleaseError("manifest records failed or malformed leakage checks")
+    study = _load_json_object(out_dir / "study.json", "study.json")
+    if (
+        study.get("label") != "simulated"
+        or study.get("disclaimer") != disclaimer
+        or study.get("config") != config
+        or study.get("leakage") != leakage
+    ):
+        raise ReleaseError("study.json provenance does not match the manifest")
     return manifest
 
 

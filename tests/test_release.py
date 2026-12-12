@@ -51,3 +51,48 @@ def test_cli_builds_then_verifies(tmp_path: Path) -> None:
     assert main(["--verify", "--out-dir", str(tmp_path)], ENV) == 0
     (tmp_path / "index.html").write_text("x", encoding="utf-8")
     assert main(["--verify", "--out-dir", str(tmp_path)], ENV) == 1
+
+
+@pytest.mark.parametrize(
+    "raw",
+    [
+        "{not-json",
+        "[]",
+        '"manifest"',
+    ],
+)
+def test_verify_rejects_malformed_manifest_json(tmp_path: Path, raw: str) -> None:
+    build_release(tmp_path, 3, SMALL)
+    (tmp_path / "manifest.json").write_text(raw, encoding="utf-8")
+    with pytest.raises(ReleaseError):
+        verify_release(tmp_path)
+    assert main(["--verify", "--out-dir", str(tmp_path)], ENV) == 1
+
+
+@pytest.mark.parametrize(
+    "patch",
+    [
+        {"format": True},
+        {"label": "clinical"},
+        {"disclaimer": ""},
+        {"seed": True},
+        {"config": []},
+        {"files": {}},
+        {"files": {"study.json": "0" * 64}},
+        {"files": {"index.html": "0" * 64, "study.json": "0" * 64, "../escape": "0" * 64}},
+        {"leakage": []},
+        {"leakage": [{"name": "x", "passed": "yes"}]},
+        {"disclaimer": "tampered disclaimer"},
+    ],
+)
+def test_verify_rejects_malformed_or_tampered_metadata(
+    tmp_path: Path, patch: dict[str, object]
+) -> None:
+    build_release(tmp_path, 3, SMALL)
+    manifest_path = tmp_path / "manifest.json"
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    manifest.update(patch)
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+    with pytest.raises(ReleaseError):
+        verify_release(tmp_path)
+

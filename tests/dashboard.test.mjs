@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { descendants, loadDashboard, sampleStudy } from './dashboard-harness.mjs';
 
@@ -377,4 +378,19 @@ test('the loaded study returns aria-busy to false and exposes the navigation', (
   const page = loadDashboard(sampleStudy());
   assert.equal(page.document.getElementById('app').getAttribute('aria-busy'), 'false');
   assert.equal(page.document.getElementById('study-nav').hidden, false);
+});
+
+test('release dashboard keeps synthetic disclosure, accessible nav, narrow targets, and reduced-motion gating', () => {
+  const study = sampleStudy();
+  const page = loadDashboard(study);
+  const foot = page.document.getElementById('foot');
+  assert.match(foot.textContent, /Synthetic/);
+  const html = readFileSync(new URL('../src/vitalshift/web/dashboard.html', import.meta.url), 'utf8');
+  assert.match(html, /<a class="skip" href="#app">Skip to study<\/a>/);
+  assert.match(html, /<span>Simulated<\/span> Research use only/);
+  const styles = readFileSync(new URL('../src/vitalshift/web/styles.html', import.meta.url), 'utf8');
+  assert.match(styles, /@media \(max-width: 480px\)[\s\S]*#study-nav[\s\S]*overflow-x: auto/);
+  assert.match(styles, /@media \(max-width: 480px\)[\s\S]*min-height: 44px/);
+  assert.match(styles, /@media \(prefers-reduced-motion: no-preference\)[\s\S]*transition:/);
+  assert.match(styles, /@media \(prefers-reduced-motion: no-preference\)[\s\S]*animation:/);
 });
