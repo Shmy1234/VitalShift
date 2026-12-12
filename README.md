@@ -1,84 +1,125 @@
-# VitalShift
+# VitalShift | Same physiology. Different observations.
 
-Does an early-warning model learn physiology, or the measurement habits of the hospital that produced its training data? VitalShift builds synthetic hospitals that differ only in when they measure, trains a model at one, tests it at the others, and shows how much accuracy and calibration are lost.
+**Does an early-warning model learn patient risk, or a hospital's measurement habits?**
+VitalShift makes observation-policy shift visible: a seeded synthetic study, paired mitigation estimates, and an interactive research lab in one reproducible pipeline.
 
-Research use only. Every number below comes from synthetic patients; none is clinical evidence.
+`Python 3.11+` · `NumPy` · `scikit-learn` · `static HTML / CSS / JavaScript` · `76 Python + 22 Node tests`
 
-![VitalShift observation research lab dashboard showing paired measurement schedules and cross-site performance in dark mode](docs/images/dashboard-dark.png)
+![VitalShift dark dashboard: the same hidden trajectory observed under two different measurement policies](docs/images/dashboard-dark.png)
 
-## Problem
+## Headline Performance & Verification Metrics
 
-A site's measurement policy (how often each vital sign is taken, and whether sicker patients are measured more) is itself a signal. A model can learn "this patient was measured often" instead of "this patient is deteriorating", then fail when a new hospital measures differently. Real multi-hospital data cannot show this cleanly because physiology and policy are entangled, so VitalShift generates data where physiology is identical across sites and only the observation policy changes.
+**All model results are `simulated`: synthetic patients, research use only, no clinical evidence.** The default study uses seeds **1234–1243**, 800 patients at each training site (patient-level train/holdout split), 400 patients per external test site, and logistic regression. Values below are means with bootstrap **95% confidence intervals**, rounded to three decimals.
 
-## What it does
+AUROC drop = in-site AUROC minus mean external-site AUROC. Positive means worse transfer. Mitigation effects are **paired per seed**, computed before rounding.
 
-- Generates synthetic patients with a hidden severity trajectory, three signals and at most one deterioration onset.
-- Defines a site purely as an observation policy: a base measurement rate per signal plus an informativeness strength that raises the rate when severity is high.
-- Builds leakage-safe features (last value, measured flag, hours since last measurement, count) using only data up to the prediction time, with patient-level splits.
-- Trains a logistic regression at each site (standard) and a policy-randomized variant that sees the training patients under several random policies (the mitigation).
-- Evaluates every train-site by test-site pair over 10 seeds: AUROC, expected calibration error (ECE), ROC and reliability curves, bootstrap 95% intervals.
-- Renders all of it in a static dashboard: cross-site matrix, per-site ROC curves, calibration plots, shift summary, and an interactive observation-policy explorer.
+| Training policy | Standard AUROC drop (`simulated`) | Randomized AUROC drop (`simulated`) | AUROC drop removed (`simulated`, paired 95% CI) |
+|---|---|---|---|
+| A · escalation | +0.051 (0.021 to 0.080) | +0.042 (0.010 to 0.074) | +0.009 (-0.005 to 0.026) |
+| **B · routine dense** | **+0.096 (0.057 to 0.141)** | **+0.058 (0.037 to 0.077)** | **+0.037 (0.003 to 0.072)** |
+| C · routine sparse | -0.014 (-0.069 to 0.033) | -0.071 (-0.102 to -0.040) | +0.057 (0.013 to 0.111) |
 
-## Quick start
+| Training policy | ECE rise removed (`simulated`, paired 95% CI) | In-site standard AUROC (`simulated`) |
+|---|---|---|
+| A · escalation | +0.008 (0.001 to 0.016) | 0.666 |
+| B · routine dense | +0.050 (0.013 to 0.113) | 0.678 |
+| C · routine sparse | +0.057 (0.025 to 0.091) | 0.584 |
+
+ECE is expected calibration error; its rise is mean external ECE minus in-site ECE. A positive paired reduction means randomization reduced that rise.
+
+**Read the caveats with the headline.** Site B has the largest standard AUROC drop and a paired mitigation interval above zero. Site A's AUROC interval includes zero. Site C starts with weak in-site discrimination: its negative drop means denser external sites are easier, rather than establishing robust generalization. Absolute in-site AUROC is only **0.584–0.678**.
+
+| Verification / runtime evidence | Provenance | Reproduction / evidence |
+|---|---|---|
+| 76 Python tests passing; formatting, lint and types passing | `measured` locally | `bash ./verify --fast` |
+| 22 dashboard tests passing | `measured` locally | `node --test tests/dashboard.test.mjs` |
+| Full default study around 6 seconds on a laptop | `measured` historical observation; hardware-dependent | `Measure-Command { .venv/Scripts/python -m vitalshift.demo --trials 10 --patients 800 }` after setup below |
+| 0 axe-core violations; 0 horizontal overflow at 1440px desktop and 375px mobile, both themes | `measured` prior browser QA; automated checks do not establish full accessibility | Prior dashboard QA; regenerate with the demo command below, then repeat axe-core, keyboard and overflow checks at both viewport sizes |
+
+Reproduce every simulated result with the **exact seeded command sequence** in the demo section. The complete cross-site matrix, ROC and reliability curves, and intervals are written to `artifacts/demo/study.json`; aggregation lives in [study.py](src/vitalshift/study.py). Runtime and browser QA history are documented in [walkthrough notes](docs/video-notes.md) and [PROGRESS.md](PROGRESS.md).
+
+## Key Engineering & Research Highlights
+
+- **Separate physiology from the observation process.** Hidden severity, three physiological signals and deterioration onset are generated independently of site policy. Base sampling rates and severity-dependent escalation then determine what a model can observe.
+- **Make the intervention inspectable.** Policy-randomized training re-observes the same training patients under four sampled policies. The explorer compares schedules on the same trajectory and random variates, so the mechanism is visible hour by hour.
+- **Prevent patient and temporal leakage.** Patient-level splits keep identities apart. Last value, measured flag, time since measurement and measurement count use observations only up to each prediction time; the target is onset within the next six hours.
+- **Evaluate transfer and uncertainty together.** Every training site is tested against every test site for both methods over ten seeds. Paired effects, bootstrap intervals, ROC curves and calibration bins preserve the uncertainty behind the headline.
+- **Connect research code to a usable artifact.** A single command emits labelled JSON and a self-contained dashboard with dark/light themes, shareable hash state, matrix curve inspection, keyboard controls, mobile cards and reduced-motion-aware replay.
+
+## System Architecture
+
+```mermaid
+flowchart LR
+    P[Seeded latent physiology] --> O[Observation values and masks]
+    S[Named and randomized policies] --> O
+    O --> F[Time-safe features and patient splits]
+    F --> M[Standard and randomized logistic regression]
+    M --> E[Per-seed cross-site evaluation]
+    E --> A[Paired effects, curves and bootstrap intervals]
+    A --> J[Labelled study JSON]
+    J --> D[Self-contained interactive dashboard]
+```
+
+| Layer | Modules under `src/vitalshift/` | Responsibility |
+|---|---|---|
+| Synthetic world | `physiology.py`, `policy.py`, `sites.py` | Latent trajectories, observation masks, named policies and policy sampling |
+| Learning boundary | `features.py`, `splits.py`, `models.py` | Time-safe features, patient splits and a small predictor interface |
+| Research evaluation | `experiment.py`, `metrics.py`, `curves.py`, `study.py` | Seeded trials, AUROC/ECE, paired shift effects and cross-site aggregation |
+| Artifact delivery | `report.py`, `demo.py`, `web/` | Provenance-labelled JSON and static dashboard rendering |
+| Entry points | `settings.py`, `cli.py` | Typed environment validation and a smaller single-training-site experiment |
+
+Randomness flows through seeded NumPy generators; core modules do not read the clock. See the [architecture](docs/architecture.md) and [draft specification](docs/spec.md) for boundaries and study definitions.
+
+## 60-Second Interactive Demo
+
+From the repository root in **PowerShell**, with Python 3.11+:
 
 ```powershell
 python -m venv .venv
 .venv/Scripts/python -m pip install -r requirements-dev.txt
-$env:PYTHONPATH = "src"; $env:APP_ENV = "development"; $env:LOG_LEVEL = "info"; $env:RANDOM_SEED = "1234"
-python -m vitalshift.demo --open
+$env:PYTHONPATH = "src"
+$env:APP_ENV = "development"
+$env:LOG_LEVEL = "info"
+$env:RANDOM_SEED = "1234"
+.venv/Scripts/python -m vitalshift.demo --trials 10 --patients 800 --open
 ```
 
-The demo runs the full study (about 6 s measured on a laptop for the default 10 seeds), writes `artifacts/demo/study.json` and a self-contained `artifacts/demo/index.html`, and opens it. `python -m vitalshift.cli --out results.json` runs the smaller single-training-site experiment. `./verify --fast` runs format, lint, types and tests.
+This generates `artifacts/demo/study.json` and `artifacts/demo/index.html`, then opens the dashboard. The HTML runs offline after generation.
 
-## Architecture
+| Time | Try this | What to notice |
+|---|---|---|
+| 0–15 s | In **Explore**, compare A escalation with the C sparse reference; play or step the measurement replay | Same trajectory and draw, different observation schedules; default example has 68 versus 18 measurements |
+| 15–30 s | Select **B routine dense**, then draw a randomized-training policy | Density and escalation change independently of hidden physiology |
+| 30–45 s | In **Results**, switch training site to B, then A and C | Largest drop, null-effect caveat and negative-drop caveat remain visible together |
+| 45–60 s | Toggle **AUROC / ECE**, open a matrix cell's **Intervals**, then **Inspect curves** | Discrimination, calibration and paired uncertainty tell different parts of the story |
 
-```mermaid
-flowchart LR
-    P[physiology: hidden severity and signals] --> O[policy: per-site measurement]
-    S[sites: A, B, C and random policies] --> O
-    O --> F[features: leakage-safe, patient splits]
-    F --> M[models: standard and policy-randomized]
-    M --> E[experiment: one trial per seed and train site]
-    E --> ST[study: matrix, curves, intervals]
-    ST --> D[demo: study.json and dashboard HTML]
-```
-
-More detail in `docs/architecture.md`; the spec is `docs/spec.md`.
-
-## Results
-
-Simulated, seed 1234, 10 seeds, 800 training-site patients, 400 patients per other site. Produced by `python -m vitalshift.demo` (see `artifacts/demo/study.json`). Mean and bootstrap 95% interval of the AUROC drop (in-site minus other-site AUROC, averaged over the two other sites; positive means worse away from home).
-
-| Training site | Standard drop | Randomized drop | Drop removed by randomization (paired) |
-|---|---|---|---|
-| A escalation | +0.051 (0.021 to 0.080) | +0.042 (0.010 to 0.074) | +0.009 (-0.005 to 0.026) |
-| B routine dense | +0.096 (0.057 to 0.141) | +0.058 (0.037 to 0.077) | +0.037 (0.003 to 0.072) |
-| C routine sparse | -0.014 (-0.069 to 0.033) | -0.071 (-0.102 to -0.040) | +0.057 (0.013 to 0.111) |
-
-Calibration (ECE rise at other sites): randomization removed +0.008 (0.001 to 0.016) at A, +0.050 (0.013 to 0.113) at B and +0.057 (0.025 to 0.091) at C, all simulated.
-
-What this shows and does not show:
-
-- Training at a dense-measurement site and testing elsewhere loses the most AUROC, and randomized training removes part of that loss with an interval that excludes zero.
-- At site A (the informative-measurement site) the AUROC benefit is small and its interval includes zero.
-- Site C has the weakest in-site AUROC (0.584 standard) because few measurements carry little information, so its "drop" is negative: other sites are easier for it, which is lost information rather than a learned shortcut.
-- Absolute signal is weak (in-site AUROC 0.58 to 0.68), the sites and task are placeholders, and the model is a logistic regression. These results say nothing about real hospitals.
-
-## Dashboard views
-
-The static dashboard follows an observation-research-lab layout with dark and light themes (`prefers-color-scheme` default, persisted toggle, `#theme=` override), URL hash state (`#train=...&metric=...&test=...`), landmark navigation, a paired single-trajectory observation schedule comparison, an inline matrix curve inspector, exact shift interval disclosures, and stacked mobile matrix cards. Verified in Playwright Chrome with axe-core (0 violations) and keyboard checks at 1440px desktop and 375px mobile in both themes with zero horizontal overflow.
-
-| Light mode (1440px desktop) | Mobile layout (375px dark) |
+| Light · desktop | Dark · mobile |
 |---|---|
-| ![VitalShift observation research lab dashboard in light mode](docs/images/dashboard-light.png) | ![VitalShift observation research lab dashboard on 375px mobile viewport](docs/images/dashboard-mobile.png) |
+| ![VitalShift light dashboard with paired observation schedules](docs/images/dashboard-light.png) | ![VitalShift mobile dashboard with stacked policy controls and schedules](docs/images/dashboard-mobile.png) |
 
-## Limitations
+For a longer presentation, use the [video walkthrough](docs/video-notes.md). For a smaller experiment, run `.venv/Scripts/python -m vitalshift.cli --out results.json` with the same environment.
 
-- Synthetic physiology and three hand-picked policies; no real or restricted data.
-- Logistic regression only. LightGBM, GRU with missingness masks, abstention and coverage-risk analysis are not built.
-- One mitigation (policy randomization); the intervals for it overlap zero at one of three training sites.
-- The spec is still a draft awaiting owner approval and acceptance tests.
+## Verification
 
-## Status
+After installing the development requirements, run from the repository root (the first command uses Bash):
 
-v3 design: simulator, evaluation, cross-site study, observation-research-lab dark/light/mobile dashboard with paired schedule explorer and matrix curve inspector, Python and Node test suites, Playwright and axe-core checks, and refreshed dashboard screenshots. See `PROGRESS.md` for what is verified and what is not.
+```sh
+bash ./verify --fast
+node --test tests/dashboard.test.mjs
+```
+
+Standalone documentation checks in PowerShell:
+
+```powershell
+.venv/Scripts/python scripts/guard.py docs
+.venv/Scripts/python scripts/guard.py hygiene
+```
+
+The fast verifier checks documentation, repository hygiene, Ruff formatting/lint, strict mypy and Python tests. Run the Node suite explicitly: it is separate from the Python verification path. Browser QA recorded in [PROGRESS.md](PROGRESS.md) covers replay, navigation state, curve inspection and forced-colors behavior; full manual screen-reader verification remains outstanding.
+
+## Honest Scope & Limitations
+
+- **Synthetic research only.** Three hand-picked policies and simplified physiology isolate an observation-process mechanism inside the simulator. They establish no clinical validity or causal conclusion about real hospitals.
+- **A deliberately small baseline.** Logistic regression and one mitigation are implemented. LightGBM, GRU with missingness masks, abstention and coverage-risk analysis remain unbuilt.
+- **Uneven mitigation evidence.** Site A's AUROC benefit is inconclusive; Site C's negative drop reflects weak sparse-site signal. Ten seeds and these fixtures do not justify broad robustness claims.
+- **Verification has boundaries.** The spec remains a draft awaiting owner approval, owner-authored acceptance tests are absent, and automated accessibility checks do not replace assistive-technology testing.
