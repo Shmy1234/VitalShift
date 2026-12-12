@@ -78,7 +78,6 @@ export function loadDashboard(study, hashOrOptions = '') {
     ['main', 'app', { tabindex: '-1' }],
     ['footer', 'foot'],
     ['nav', 'study-nav'],
-    ['button', 'theme', { type: 'button' }],
   ];
   for (const [tag, id, attrs] of initialNodes) {
     const node = document.createElement(tag);
