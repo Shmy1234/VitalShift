@@ -95,4 +95,3 @@ def test_verify_rejects_malformed_or_tampered_metadata(
     manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
     with pytest.raises(ReleaseError):
         verify_release(tmp_path)
-
