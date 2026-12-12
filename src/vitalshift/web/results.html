@@ -182,9 +182,11 @@ function rocPanels(testSite) {
 const MIN_BIN = 30;
 function calibrationPanels(testSite) {
   const shown = (c) => c.calibration.filter((b) => b.count >= MIN_BIN);
-  const values = sites().flatMap((t) => study.methods.flatMap((m) => shown(cell(state.train, m, t)).flatMap((b) => [b.mean_prediction, b.observed_rate])));
+  const allBins = sites().flatMap((t) => study.methods.flatMap((m) => shown(cell(state.train, m, t))));
+  const values = allBins.flatMap((b) => [b.mean_prediction, b.observed_rate]);
   const peak = values.length ? Math.max(...values) : 0.5;
   const max = Math.min(1, Math.max(0.2, Math.ceil(peak * 10) / 10 + 0.1));
+  const maxCount = allBins.length ? Math.max(...allBins.map((b) => b.count)) : 1;
   const charts = [];
   const panels = (testSite ? [testSite] : sites()).map((test) => {
     const std = cell(state.train, "standard", test);
@@ -195,15 +197,15 @@ function calibrationPanels(testSite) {
       for (const m of study.methods) {
         const c = cell(state.train, m, test);
         const bins = shown(c);
-        const total = bins.reduce((a, b) => a + b.count, 0) || 1;
         if (bins.length > 0) {
           node.append(s("polyline", { points: bins.map((b) => `${X(b.mean_prediction)},${Y(b.observed_rate)}`).join(" "), fill: "none", stroke: color(m), "stroke-width": 1.5, "stroke-dasharray": dash(m) }));
         }
         for (const b of bins) {
-          const r = 2 + 9 * Math.sqrt(b.count / total);
+          const r = Math.sqrt(4 + 117 * (b.count / maxCount));
+          const half = r * Math.sqrt(Math.PI) / 2;
           const attrs = { fill: color(m), "fill-opacity": 0.75 };
           const tip = s("title", {}, `${METHOD_LABEL[m]}: predicted ${f3(b.mean_prediction)}, observed ${f3(b.observed_rate)}, n=${b.count}`);
-          node.append(m === "randomized" ? s("circle", { cx: X(b.mean_prediction), cy: Y(b.observed_rate), r, ...attrs }, tip) : s("rect", { x: X(b.mean_prediction) - r, y: Y(b.observed_rate) - r, width: 2 * r, height: 2 * r, ...attrs }, tip));
+          node.append(m === "randomized" ? s("circle", { cx: X(b.mean_prediction), cy: Y(b.observed_rate), r, ...attrs }, tip) : s("rect", { x: X(b.mean_prediction) - half, y: Y(b.observed_rate) - half, width: 2 * half, height: 2 * half, ...attrs }, tip));
         }
         node.append(s("text", { x: X(max * 0.98), y: Y(max * (m === "randomized" ? 0.12 : 0.04)), "text-anchor": "end", style: `fill:${color(m)}` }, `${m === "standard" ? "std" : "rand"} ECE ${f3(c.ece.mean)}`));
       }

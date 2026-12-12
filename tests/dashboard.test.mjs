@@ -326,3 +326,36 @@ test('replay scrubs and steps through the same paired marks on a fixed trajector
   assert.deepEqual(visibleMarks(), original);
   assert.deepEqual(curves.map((curve) => curve.getAttribute('points')), points);
 });
+
+test('calibration markers share one area scale across methods and panels', () => {
+  const study = sampleStudy();
+  const stdHome = study.cells.find((c) => c.train === 'escalation' && c.method === 'standard' && c.test === 'escalation');
+  const rndHome = study.cells.find((c) => c.train === 'escalation' && c.method === 'randomized' && c.test === 'escalation');
+  const stdExt = study.cells.find((c) => c.train === 'escalation' && c.method === 'standard' && c.test === 'routine_dense');
+  stdHome.calibration = [
+    { count: 200, mean_prediction: 0.1, observed_rate: 0.11 },
+    { count: 800, mean_prediction: 0.2, observed_rate: 0.22 },
+  ];
+  rndHome.calibration = [
+    { count: 200, mean_prediction: 0.1, observed_rate: 0.12 },
+  ];
+  stdExt.calibration = [
+    { count: 200, mean_prediction: 0.1, observed_rate: 0.13 },
+    { count: 400, mean_prediction: 0.2, observed_rate: 0.21 },
+  ];
+  const page = loadDashboard(study);
+  const charts = page.byTag('svg').filter((svg) => String(svg.getAttribute('aria-label') || '').startsWith('Reliability diagram'));
+  const markerArea = (node) => (node.tagName === 'circle'
+    ? Math.PI * Number(node.getAttribute('r')) ** 2
+    : Number(node.getAttribute('width')) * Number(node.getAttribute('height')));
+  const findBinArea = (chart, tag, count) => {
+    const marker = chart.children.find((node) => node.tagName === tag && node.textContent.includes(`n=${count}`));
+    assert.ok(marker, `missing ${tag} marker for n=${count}`);
+    return markerArea(marker);
+  };
+  const stdArea = findBinArea(charts[0], 'rect', 200);
+  const rndArea = findBinArea(charts[0], 'circle', 200);
+  const extArea = findBinArea(charts[1], 'rect', 200);
+  assert.ok(Math.abs(stdArea - rndArea) < 1e-6);
+  assert.ok(Math.abs(stdArea - extArea) < 1e-6);
+});
