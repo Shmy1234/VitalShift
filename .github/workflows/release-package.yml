@@ -1,0 +1,65 @@
+name: release-package
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+concurrency:
+  group: release-package-${{ github.ref }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      APP_ENV: ci
+      LOG_LEVEL: info
+      RANDOM_SEED: "1234"
+      OMP_NUM_THREADS: "1"
+      OPENBLAS_NUM_THREADS: "1"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+      - name: Dashboard tests
+        run: node --test tests/dashboard.test.mjs
+      - name: Build wheel
+        run: |
+          python -m pip install --upgrade pip build
+          python -m build --wheel --outdir dist
+      - name: Install wheel in clean venv
+        run: |
+          python -m venv /tmp/rel
+          /tmp/rel/bin/pip install dist/*.whl
+      - name: Build and verify synthetic package
+        run: |
+          /tmp/rel/bin/vitalshift-release --out-dir release --zip dist-zip/vitalshift-synthetic.zip
+          /tmp/rel/bin/vitalshift-release --verify --out-dir release
+          (cd dist-zip && sha256sum -c vitalshift-synthetic.zip.sha256)
+      - name: Verify unpacked ZIP and reproducible build smoke
+        run: |
+          python -m zipfile -e dist-zip/vitalshift-synthetic.zip /tmp/unpacked
+          /tmp/rel/bin/vitalshift-release --verify --out-dir /tmp/unpacked
+          /tmp/rel/bin/vitalshift-release --out-dir /tmp/release-b --zip /tmp/dist-zip-b/vitalshift-synthetic.zip
+          cmp -s dist-zip/vitalshift-synthetic.zip /tmp/dist-zip-b/vitalshift-synthetic.zip
+      - name: Tampered package must fail verification
+        run: |
+          cp -r release /tmp/tampered
+          echo x >> /tmp/tampered/index.html
+          if /tmp/rel/bin/vitalshift-release --verify --out-dir /tmp/tampered; then exit 1; fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: vitalshift-synthetic-release
+          path: |
+            release/
+            dist-zip/
+          if-no-files-found: error
+          retention-days: 14

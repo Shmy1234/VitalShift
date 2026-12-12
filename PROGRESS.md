@@ -1,39 +1,27 @@
 # PROGRESS (rewrite each session; newest state only; under 60 lines)
 
-## Current goal
-v4 polish and video walkthrough readiness on branch `agent/v4-polish` (from `origin/main`): paired synthetic observation-schedule replay, study-state preservation across section links, forced-colors chart token mapping, shared calibration marker area scale, and `docs/video-notes.md`.
+## 2026-12-12 strict release provenance & narrow/reduced-motion check (round 6)
+- Hardened `verify_release` in `src/vitalshift/release.py` to reject malformed or tampered release metadata with `ReleaseError` (no unhandled JSON/attribute crashes):
+  - Rejects invalid JSON, non-object manifests, boolean `format`/`seed`, empty/missing `disclaimer`, non-dict `config`.
+  - Enforces exact `files` set (`index.html`, `study.json`), 64-hex SHA-256 digests, and symlink/reparse-point refusal.
+  - Rejects empty or non-boolean `leakage` records and verifies `study.json` provenance (`label`, `disclaimer`, `config`, `leakage`) matches `manifest.json`.
+- Verified release dashboard accessible navigation, synthetic-only disclosure (`Simulated`, `Research use only`, footer disclaimer), narrow-viewport (`<=480px`) 44px touch targets and scrollable `#study-nav`, and `prefers-reduced-motion: no-preference` gating via `tests/dashboard.test.mjs` (25/25 passed).
+- Rebuilt and verified `artifacts/release/package` and `artifacts/release/vitalshift-synthetic.zip` (`RANDOM_SEED=1234`, `OMP_NUM_THREADS=1`); SHA-256 unchanged (`2d13a120a4555f4bde4d8652626cd1873563812205b237a63ef7b2baba2fe736`, simulated only).
 
-## Done (verified locally on Windows: Python 3.11.9, Node v26.13.1, Chrome via Playwright)
-- Paired observation-schedule replay (`src/vitalshift/web/explorer.html`, `styles.html`, `docs/design/motion.md`):
-  - Replays the active policy and sparse reference on the same synthetic severity trajectory and random draw with Play, Pause, Step, Reset, and hour slider.
-  - Pauses offscreen (`IntersectionObserver`) and on hidden tabs (`visibilitychange`), disables auto-playback under `prefers-reduced-motion: reduce`, and cleans up timers/observers on redraw.
-- QA defect fixes (`src/vitalshift/web/{dashboard,styles,results}.html`, `tests/dashboard.test.mjs`):
-  - Preserved open matrix curve inspector and study state when following section anchor links (`#explore`, `#results`, `#foot`) and kept theme URL state synchronized.
-  - Mapped SVG chart custom properties to CSS system colors (`Canvas`, `CanvasText`, `GrayText`, `Highlight`, `LinkText`) under `@media (forced-colors: active)`.
-  - Unified calibration marker area scaling across `standard` (square) and `randomized` (circle) methods and across test-site panels for the selected training site.
-- Walkthrough notes (`docs/video-notes.md`):
-  - Documented the clean-clone demo command (`python -m vitalshift.demo --open`), 1440 px click path, 5 simulated numbers verified against `artifacts/demo/study.json` and `README.md`, and the paired counterfactual schedule highlight.
-- Regenerated `artifacts/demo/{study.json,index.html}` via `.venv/Scripts/python.exe -m vitalshift.demo` (seed 1234, 10 seeds); confirmed all `README.md` numbers match `study.json` to 3 decimal places.
-- Zero protected paths edited.
-
-## Verification results
-- `bash ./verify --fast`: PASS (`docs`, `hygiene`, `py-format`, `py-lint`, `py-types`, `py-tests` 76 passed).
-- `node --test tests/dashboard.test.mjs`: PASS (22 passed, 0 failed).
-- `scripts/guard.py docs`, `hygiene`, `diff --base origin/main`, `commits --base origin/main`: PASS.
-- Playwright Chrome check at 1440 px (dark/light) and forced-colors dark/light verified replay, inspector, calibration areas, and zero console/page errors.
+## Verified local state (work/release-readiness)
+- `ruff check` + `mypy` on `src/vitalshift/release.py` and `tests/test_release.py`: PASS.
+- `pytest tests/test_release.py tests/test_release_safety.py tests/test_entry_points.py`: 32/32 passed (including 14 new malformed/tampered metadata cases).
+- `node --test tests/dashboard.test.mjs`: 25/25 passed.
+- Release package (`artifacts/release/package`, `artifacts/release/vitalshift-synthetic.zip`): verified, byte-reproducible, safe atomic replacement, leakage audit (4/4 checks passed, simulated only; no clinical claims).
+- Protected changes on branch (from prior rounds, untouched this pass): `pyproject.toml`, `.github/workflows/release-package.yml`.
 
 ## Simulated results (seed 1234, 10 seeds; synthetic, not clinical)
 - Paired AUROC drop removed by randomization: A +0.009 (-0.005 to 0.026), B +0.037 (0.003 to 0.072), C +0.057 (0.013 to 0.111).
 - Paired ECE rise removed by randomization: A +0.008 (0.001 to 0.016), B +0.050 (0.013 to 0.113), C +0.057 (0.025 to 0.091).
 - In-site standard AUROC: A 0.666, B 0.678, C 0.584 (synthetic signal remains weak; not clinical evidence).
 
-## Not verified / unavailable
-- Full screen-reader (NVDA/VoiceOver) manual pass remains unverified.
-- No acceptance tests in `acceptance/` (owner-owned); spec still draft; no LightGBM/GRU baselines yet.
-
-## Next (max 5, ordered)
-1. Merge `agent/v4-polish` after green GitHub CI.
-2. Owner approves `docs/spec.md` and adds acceptance tests.
-3. Strengthen synthetic generator signal so policy shortcut is larger, then re-run study.
-4. Add LightGBM and GRU baselines (requires dependency approval).
-5. Wire dashboard Node tests into CI and host static dashboard on GitHub Pages.
+## Not verified / external blockers
+- Live headless browser run at 375px / `prefers-reduced-motion: reduce` (Playwright not installed in local `.venv`/Node; verified via CSS/DOM assertions in `tests/dashboard.test.mjs`).
+- Hosted GitHub Actions run of `release-package.yml` (blocked: local-only, no push/PR/deploy authorized).
+- Manual screen-reader (NVDA/VoiceOver) audio pass.
+- Static hosting / PyPI publish (blocked: requires owner approval & push).

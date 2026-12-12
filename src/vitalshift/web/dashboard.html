@@ -180,12 +180,22 @@ window.addEventListener("hashchange", () => {
   if (state.train !== prevTrain || state.test !== prevTest || state.metric !== prevMetric) render();
 });
 
+function leakagePanel() {
+  const checks = Array.isArray(study.leakage) ? study.leakage : [];
+  if (checks.length === 0) return h("p", { role: "alert" }, "Leakage checks: not recorded for this study. Regenerate before relying on it.");
+  const failed = checks.some((c) => !c.passed);
+  return h("div", failed ? { role: "alert" } : {},
+    h("h3", {}, failed ? "Leakage checks: failed" : "Leakage checks: all passed"),
+    h("ul", {}, checks.map((c) => h("li", {}, `${c.passed ? "Passed" : "Failed"}: ${c.name} (${c.detail})`))));
+}
+
 function footer() {
   const c = study.config;
   document.getElementById("foot").replaceChildren(
     h("h2", {}, "Methods and study data"),
     h("p", {}, study.disclaimer),
     h("p", {}, `Seeds ${study.seeds[0]} to ${study.seeds[study.seeds.length - 1]}; ${c.n_patients} training-site patients and ${c.n_test_patients} patients per other site per seed; prediction hours ${c.prediction_times.join(", ")}; label is onset within ${c.horizon} h; patient-level splits with held-out in-site evaluation; logistic regression on last value, measured flag, hours since last measurement and count per signal.`),
+    leakagePanel(),
     h("p", {}, "Features only use measurements available at prediction time. Policy randomization re-observes training patients while keeping their underlying severity trajectories fixed."),
     h("p", {}, "Regenerate with ", h("code", {}, "python -m vitalshift.demo"), " or ", h("a", { href: "study.json" }, "open the study data"), "."));
 }
@@ -193,6 +203,7 @@ function footer() {
 app.setAttribute("aria-busy", "true");
 try {
   study = JSON.parse(document.getElementById("study").textContent);
+  if (study?.label !== "simulated" || (study.cells?.length && !study.config)) throw new Error("not a simulated study");
   if (!study.cells || study.cells.length === 0) {
     app.replaceChildren(h("section", { class: "notice empty", "aria-labelledby": "empty-head" }, h("h2", { id: "empty-head" }, "No study results yet"), h("p", {}, "Run ", h("code", {}, "python -m vitalshift.demo"), " to generate them, then open the page it writes.")));
   } else {

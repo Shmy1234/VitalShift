@@ -4,6 +4,11 @@ version = "0.1.0"
 requires-python = ">=3.11"
 dependencies = ["numpy", "scikit-learn"]
 
+[project.scripts]
+vitalshift = "vitalshift.cli:run"
+vitalshift-demo = "vitalshift.demo:run"
+vitalshift-release = "vitalshift.release:run"
+
 [build-system]
 requires = ["setuptools"]
 build-backend = "setuptools.build_meta"
@@ -12,7 +17,7 @@ build-backend = "setuptools.build_meta"
 where = ["src"]
 
 [tool.setuptools.package-data]
-vitalshift = ["py.typed", "web/*.html"]
+vitalshift = ["py.typed", "web/*.html", "LICENSE"]
 
 [tool.ruff]
 line-length = 100

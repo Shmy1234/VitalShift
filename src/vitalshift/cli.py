@@ -5,7 +5,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import replace
 from pathlib import Path
 
-from vitalshift.experiment import ExperimentConfig, run_experiment
+from vitalshift.experiment import ExperimentConfig, run_experiment, validate_config
 from vitalshift.report import build_report, write_report
 from vitalshift.settings import Settings
 
@@ -24,10 +24,15 @@ def main(argv: Sequence[str], environ: Mapping[str, str]) -> int:
     args = _parser().parse_args(argv)
     settings = Settings.from_env(environ)
     config = replace(DEFAULT_CONFIG, n_trials=args.trials, n_patients=args.patients)
+    validate_config(config)
     summary = run_experiment(settings.random_seed, config)
     write_report(args.out, build_report(summary, config, settings.random_seed))
     return 0
 
 
-if __name__ == "__main__":
+def run() -> None:
     raise SystemExit(main(sys.argv[1:], os.environ))
+
+
+if __name__ == "__main__":
+    run()
