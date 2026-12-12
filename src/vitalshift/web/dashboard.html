@@ -203,6 +203,7 @@ function footer() {
 app.setAttribute("aria-busy", "true");
 try {
   study = JSON.parse(document.getElementById("study").textContent);
+  if (study?.label !== "simulated" || (study.cells?.length && !study.config)) throw new Error("not a simulated study");
   if (!study.cells || study.cells.length === 0) {
     app.replaceChildren(h("section", { class: "notice empty", "aria-labelledby": "empty-head" }, h("h2", { id: "empty-head" }, "No study results yet"), h("p", {}, "Run ", h("code", {}, "python -m vitalshift.demo"), " to generate them, then open the page it writes.")));
   } else {

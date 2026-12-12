@@ -1,5 +1,13 @@
 # PROGRESS (rewrite each session; newest state only; under 60 lines)
 
+## 2026-12-12 CI package workflow, entry points, recovery (round 3)
+- Protected changes for integration review: `pyproject.toml` adds `[project.scripts]` (vitalshift, vitalshift-demo, vitalshift-release -> `run()`); new `.github/workflows/release-package.yml` (contents: read, persist-credentials false, no deploy): dashboard Node tests, wheel build, clean-venv install, release build + verify, tampered package must fail, upload artifact (14 days). Existing `verify.yml` and guard untouched.
+- Release CLI returns exit 1 with a message on settings errors too.
+- Dashboard refuses studies not labelled "simulated" or missing config (role=alert, aria-busy reset).
+- Evidence: `./verify --fast` PASS; dashboard Node tests 24/24 PASS; wheel built and installed in a clean Windows venv; `vitalshift-release` built and verified a 2-seed package, tampered package exited 1.
+- Not verified: workflow has not run on GitHub (no push); NVDA/VoiceOver pass.
+- Next gate: push branch for CI review of `release-package.yml`, then owner decides static hosting.
+
 ## 2026-12-12 release package and leakage audit (round 2)
 - `vitalshift.leakage.audit_leakage`: window inside clock, patient split disjoint per seed, features invariant to post-cutoff perturbation, labels recomputed from onset. Results embedded in `study.json` as `leakage`.
 - `python -m vitalshift.release --out-dir DIR [--verify]`: builds index.html + study.json + manifest.json (sha256, seed, config, leakage, label "simulated") via staging dir; refuses and writes nothing on failed leakage; verify detects tampering, missing files and missing manifest (exit 1).

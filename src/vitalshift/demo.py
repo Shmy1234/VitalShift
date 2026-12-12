@@ -55,5 +55,9 @@ def main(argv: Sequence[str], environ: Mapping[str, str], opener: Callable[[str]
     return 0
 
 
-if __name__ == "__main__":
+def run() -> None:
     raise SystemExit(main(sys.argv[1:], os.environ, webbrowser.open))
+
+
+if __name__ == "__main__":
+    run()

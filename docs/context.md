@@ -50,3 +50,4 @@ Medical models can learn hospital measurement practices that change across sites
 
 ## Release status (2026-12-12)
 Synthetic-only dashboard and verifiable release package implemented with leakage audit; see `docs/evaluation.md` and `PROGRESS.md`. CI wiring of release build awaits owner (protected paths).
+CI release packaging workflow and console scripts added (protected changes, pending integration review).

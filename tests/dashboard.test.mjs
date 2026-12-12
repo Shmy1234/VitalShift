@@ -360,3 +360,21 @@ test('footer lists leakage checks and alerts on failures or missing audit', () =
   const missing = loadDashboard(sampleStudy()).document.getElementById('foot');
   assert.match(missing.textContent, /not recorded/);
 });
+
+test('studies not labelled simulated or missing config are refused with an alert', () => {
+  for (const mutate of [(s) => { s.label = 'measured'; }, (s) => { delete s.label; }, (s) => { delete s.config; }]) {
+    const study = sampleStudy();
+    mutate(study);
+    const page = loadDashboard(study);
+    const app = page.document.getElementById('app');
+    assert.match(app.textContent, /Could not load results/);
+    assert.ok(descendants(app).some((n) => n.getAttribute?.('role') === 'alert'));
+    assert.equal(app.getAttribute('aria-busy'), 'false');
+  }
+});
+
+test('the loaded study returns aria-busy to false and exposes the navigation', () => {
+  const page = loadDashboard(sampleStudy());
+  assert.equal(page.document.getElementById('app').getAttribute('aria-busy'), 'false');
+  assert.equal(page.document.getElementById('study-nav').hidden, false);
+});

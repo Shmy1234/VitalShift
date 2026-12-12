@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import Any
 
 from vitalshift.demo import render_dashboard
-from vitalshift.errors import ReleaseError
+from vitalshift.errors import ReleaseError, VitalShiftError
 from vitalshift.experiment import ExperimentConfig, validate_config
 from vitalshift.leakage import audit_leakage
 from vitalshift.settings import Settings
@@ -86,12 +86,16 @@ def main(argv: Sequence[str], environ: Mapping[str, str]) -> int:
             settings = Settings.from_env(environ)
             config = replace(DEFAULT_CONFIG, n_trials=args.trials, n_patients=args.patients)
             build_release(args.out_dir, settings.random_seed, config)
-    except ReleaseError as error:
+    except VitalShiftError as error:
         print(f"release failed: {error}", file=sys.stderr)
         return 1
     print(f"release ok: {args.out_dir}")
     return 0
 
 
-if __name__ == "__main__":
+def run() -> None:
     raise SystemExit(main(sys.argv[1:], os.environ))
+
+
+if __name__ == "__main__":
+    run()

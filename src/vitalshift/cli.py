@@ -30,5 +30,9 @@ def main(argv: Sequence[str], environ: Mapping[str, str]) -> int:
     return 0
 
 
-if __name__ == "__main__":
+def run() -> None:
     raise SystemExit(main(sys.argv[1:], os.environ))
+
+
+if __name__ == "__main__":
+    run()
