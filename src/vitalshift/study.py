@@ -7,6 +7,7 @@ from numpy.typing import NDArray
 
 from vitalshift.curves import ROC_GRID, reliability_counts, roc_on_grid
 from vitalshift.experiment import IN_SITE, METHODS, ExperimentConfig, Scored, evaluate_trial
+from vitalshift.leakage import audit_leakage
 from vitalshift.metrics import auroc, bootstrap_interval, ece
 from vitalshift.physiology import NO_ONSET, generate_cohort
 from vitalshift.report import DISCLAIMER
@@ -163,4 +164,5 @@ def run_study(base_seed: int, config: ExperimentConfig) -> dict[str, Any]:
         "shift": _shift(cells, rng),
         "mitigation": _mitigation(cells, rng),
         "explorer": _explorer(base_seed, config),
+        "leakage": audit_leakage(base_seed, config),
     }

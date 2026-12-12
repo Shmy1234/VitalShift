@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { loadDashboard, sampleStudy } from './dashboard-harness.mjs';
+import { descendants, loadDashboard, sampleStudy } from './dashboard-harness.mjs';
 
 test('sliders keep the same focused control across consecutive input events', () => {
   const page = loadDashboard(sampleStudy());
@@ -343,4 +343,20 @@ test('calibration markers share one area scale across methods and panels', () =>
   const extArea = findBinArea(charts[1], 'rect', 200);
   assert.ok(Math.abs(stdArea - rndArea) < 1e-6);
   assert.ok(Math.abs(stdArea - extArea) < 1e-6);
+});
+
+test('footer lists leakage checks and alerts on failures or missing audit', () => {
+  const ok = sampleStudy();
+  ok.leakage = [{ name: 'patient_split_disjoint', passed: true, detail: '2 seeded splits' }];
+  const foot = loadDashboard(ok).document.getElementById('foot');
+  assert.match(foot.textContent, /Leakage checks/);
+  assert.match(foot.textContent, /Passed: patient_split_disjoint/);
+  assert.equal(descendants(foot).some((n) => n.getAttribute?.('role') === 'alert'), false);
+  const bad = sampleStudy();
+  bad.leakage = [{ name: 'features_ignore_future', passed: false, detail: 'x' }];
+  const badFoot = loadDashboard(bad).document.getElementById('foot');
+  assert.match(badFoot.textContent, /Failed: features_ignore_future/);
+  assert.ok(descendants(badFoot).some((n) => n.getAttribute?.('role') === 'alert'));
+  const missing = loadDashboard(sampleStudy()).document.getElementById('foot');
+  assert.match(missing.textContent, /not recorded/);
 });

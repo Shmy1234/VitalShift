@@ -47,3 +47,6 @@ Medical models can learn hospital measurement practices that change across sites
 - What research supervision and approved data access, if any, are available?
 - Which prediction task and synthetic observation policies should define the first study?
 - Which online environment and fallback support the unrestricted CPU release?
+
+## Release status (2026-12-12)
+Synthetic-only dashboard and verifiable release package implemented with leakage audit; see `docs/evaluation.md` and `PROGRESS.md`. CI wiring of release build awaits owner (protected paths).

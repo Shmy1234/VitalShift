@@ -30,3 +30,10 @@ Keep raw ROC ranking scores unrestricted. Test last valid and first invalid
 hours, future perturbation, malformed arrays, exact endpoints and reconstruction
 of ECE from counts. Run seeded study and dashboard tests on CPU. Results
 describe simulations only.
+
+## Release package
+
+`python -m vitalshift.release` audits leakage before simulating, stages
+outputs, then writes a manifest of SHA-256 digests. `--verify` recomputes
+digests and rejects tampered, missing or leakage-failed packages. Everything
+in the package is simulated.

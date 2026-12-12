@@ -4,3 +4,7 @@ class VitalShiftError(Exception):
 
 class SettingsError(VitalShiftError):
     pass
+
+
+class ReleaseError(VitalShiftError):
+    pass

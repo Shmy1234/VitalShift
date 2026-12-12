@@ -1,5 +1,13 @@
 # PROGRESS (rewrite each session; newest state only; under 60 lines)
 
+## 2026-12-12 release package and leakage audit (round 2)
+- `vitalshift.leakage.audit_leakage`: window inside clock, patient split disjoint per seed, features invariant to post-cutoff perturbation, labels recomputed from onset. Results embedded in `study.json` as `leakage`.
+- `python -m vitalshift.release --out-dir DIR [--verify]`: builds index.html + study.json + manifest.json (sha256, seed, config, leakage, label "simulated") via staging dir; refuses and writes nothing on failed leakage; verify detects tampering, missing files and missing manifest (exit 1).
+- Dashboard footer lists leakage checks; failed or missing audit renders role=alert.
+- Evidence: `./verify --fast` PASS (104 Python tests); dashboard Node tests 22/22 PASS; default release (10 seeds, 800 patients, seed 1234) built in 22.7 s on 1 CPU thread and verified; all 4 leakage checks passed (simulated).
+- Gaps: Node tests and release build not in CI (`.github/` and `verify` protected, need owner); no console script entry (pyproject protected); NVDA/VoiceOver pass unverified; no hosting.
+- Next gate: owner adds release job to CI, then static hosting of the verified synthetic package.
+
 ## 2026-12-12 release-readiness slice (work/release-readiness)
 - Upstream audit of rvandewater/YAIB (MIT, af9a5b3) recorded in `docs/evaluation.md`: grouped-split concept adopted independently, integration deferred (Torch/CUDA, sklearn pin).
 - Added `validate_config`: positive trials/patients/horizon, distinct hours, window t + horizon inside the simulated clock; CLI and demo fail before running or writing.
