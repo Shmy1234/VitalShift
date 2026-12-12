@@ -49,5 +49,5 @@ Medical models can learn hospital measurement practices that change across sites
 - Which online environment and fallback support the unrestricted CPU release?
 
 ## Release status (2026-12-12)
-Synthetic-only dashboard and verifiable release package implemented with leakage audit; see `docs/evaluation.md` and `PROGRESS.md`. CI wiring of release build awaits owner (protected paths).
-CI release packaging workflow and console scripts added (protected changes, pending integration review).
+Synthetic-only dashboard and byte-reproducible release package (`artifacts/release/vitalshift-synthetic.zip`) verified locally with leakage audit, real-browser keyboard/a11y/contrast checks (0 failures), and safety tests; see `docs/evaluation.md` and `PROGRESS.md`.
+Protected changes on `work/release-readiness` (pending integration review): `pyproject.toml` (`[project.scripts]`) and `.github/workflows/release-package.yml` (adds reproducible ZIP and unpacked verification smoke).

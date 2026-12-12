@@ -43,6 +43,13 @@ jobs:
         run: |
           /tmp/rel/bin/vitalshift-release --out-dir release --zip dist-zip/vitalshift-synthetic.zip
           /tmp/rel/bin/vitalshift-release --verify --out-dir release
+          (cd dist-zip && sha256sum -c vitalshift-synthetic.zip.sha256)
+      - name: Verify unpacked ZIP and reproducible build smoke
+        run: |
+          python -m zipfile -e dist-zip/vitalshift-synthetic.zip /tmp/unpacked
+          /tmp/rel/bin/vitalshift-release --verify --out-dir /tmp/unpacked
+          /tmp/rel/bin/vitalshift-release --out-dir /tmp/release-b --zip /tmp/dist-zip-b/vitalshift-synthetic.zip
+          cmp -s dist-zip/vitalshift-synthetic.zip /tmp/dist-zip-b/vitalshift-synthetic.zip
       - name: Tampered package must fail verification
         run: |
           cp -r release /tmp/tampered

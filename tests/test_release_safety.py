@@ -1,5 +1,5 @@
+import importlib
 import os
-import subprocess
 import sys
 import zipfile
 from pathlib import Path
@@ -26,11 +26,7 @@ def _link(link: Path, target: Path) -> None:
     except OSError:
         if sys.platform != "win32":
             raise
-        subprocess.run(  # noqa: S603
-            ["cmd", "/c", "mklink", "/J", str(link), str(target)],  # noqa: S607
-            check=True,
-            capture_output=True,
-        )
+        importlib.import_module("_winapi").CreateJunction(str(target), str(link))
 
 
 def test_refuses_nonempty_unrelated_output_and_keeps_it(tmp_path: Path) -> None:
@@ -125,7 +121,13 @@ def test_zip_refuses_linked_target(tmp_path: Path) -> None:
     try:
         os.symlink(real, link)
     except OSError:
-        pytest.skip("file symlinks need privilege on this host")
+        real_dir = _sentinel(tmp_path / "real_dir")
+        link_dir = tmp_path / "link_dir"
+        _link(link_dir, real_dir)
+        with pytest.raises(ReleaseError, match="link"):
+            build_zip(tmp_path / "pkg", link_dir / "v.zip")
+        assert (real_dir / "keep.txt").read_text(encoding="utf-8") == "unrelated"
+        return
     with pytest.raises(ReleaseError, match="link"):
         build_zip(tmp_path / "pkg", link)
     assert real.read_text(encoding="utf-8") == "precious"

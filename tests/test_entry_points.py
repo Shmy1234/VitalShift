@@ -1,4 +1,5 @@
 import tomllib
+from collections.abc import Callable
 from pathlib import Path
 
 import pytest
@@ -25,9 +26,11 @@ def test_release_run_reports_failure_exit_code(
     assert stop.value.code == 1
 
 
-@pytest.mark.parametrize("module", [cli, demo])
-def test_run_rejects_bad_arguments(module: object, monkeypatch: pytest.MonkeyPatch) -> None:
+@pytest.mark.parametrize("runner", [cli.run, demo.run])
+def test_run_rejects_bad_arguments(
+    runner: Callable[[], None], monkeypatch: pytest.MonkeyPatch
+) -> None:
     monkeypatch.setattr("sys.argv", ["x", "--trials", "zero"])
     with pytest.raises(SystemExit) as stop:
-        module.run()  # type: ignore[attr-defined]
+        runner()
     assert stop.value.code == 2
