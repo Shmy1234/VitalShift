@@ -394,3 +394,11 @@ test('release dashboard keeps synthetic disclosure, accessible nav, narrow targe
   assert.match(styles, /@media \(prefers-reduced-motion: no-preference\)[\s\S]*transition:/);
   assert.match(styles, /@media \(prefers-reduced-motion: no-preference\)[\s\S]*animation:/);
 });
+
+test('the matrix is the main heading and only held-out cells have dashed outlines', () => {
+  const page = loadDashboard(sampleStudy());
+  assert.deepEqual(page.byTag('h1').map((node) => node.textContent), ['Train and test across sites']);
+  const css = readFileSync('src/vitalshift/web/styles.html', 'utf8');
+  assert.match(css, /td\.diag \{ outline: 1px dashed/);
+  assert.doesNotMatch(css, /\btd \{[^}]*border:|text-transform: uppercase/);
+});
