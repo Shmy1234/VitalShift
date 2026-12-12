@@ -201,6 +201,24 @@ footer p { max-width: 75ch; }
   button:hover:not(:focus-visible) { transition: background-color 120ms ease-out; }
 }
 @media (forced-colors: active) {
+  :root, :root[data-theme="dark"], :root[data-theme="light"] {
+    --canvas: Canvas;
+    --surface: Canvas;
+    --surface-2: Canvas;
+    --text: CanvasText;
+    --muted: CanvasText;
+    --border: CanvasText;
+    --control-border: ButtonBorder;
+    --grid: GrayText;
+    --accent: Highlight;
+    --accent-ink: HighlightText;
+    --standard: CanvasText;
+    --cobalt: LinkText;
+    --danger: Highlight;
+    --brand-subtle: Canvas;
+    --focus: Highlight;
+  }
+  .comparison-plot [data-policy-track] > rect:first-child { stroke: CanvasText; }
   button[aria-pressed="true"]:not(#theme) { outline: 2px solid Highlight; outline-offset: -4px; }
   tr.active-row th { border-inline-start: 3px solid Highlight; }
 }
