@@ -17,7 +17,7 @@ build-backend = "setuptools.build_meta"
 where = ["src"]
 
 [tool.setuptools.package-data]
-vitalshift = ["py.typed", "web/*.html"]
+vitalshift = ["py.typed", "web/*.html", "LICENSE"]
 
 [tool.ruff]
 line-length = 100

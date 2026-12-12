@@ -4,6 +4,7 @@ import json
 import os
 import shutil
 import sys
+import zipfile
 from collections.abc import Mapping, Sequence
 from dataclasses import asdict, replace
 from pathlib import Path
@@ -18,6 +19,26 @@ from vitalshift.study import run_study
 
 MANIFEST = "manifest.json"
 FORMAT = 1
+LICENSE = Path(__file__).parent / "LICENSE"
+ZIP_TIME = (2026, 1, 1, 0, 0, 0)
+OFFLINE = """VitalShift synthetic release (simulated data only, not clinical evidence)
+
+Contents: index.html (dashboard), study.json (simulated results),
+manifest.json (SHA-256 digests, seed, settings, leakage checks), LICENSE (Apache-2.0).
+
+Open offline: double-click index.html, or serve locally with
+  python -m http.server 8000 --bind 127.0.0.1
+and open http://127.0.0.1:8000/ in a browser.
+
+Verify integrity: pip install vitalshift, then
+  vitalshift-release --verify --out-dir <this folder>
+
+Reproduce: APP_ENV=release LOG_LEVEL=info RANDOM_SEED=1234
+  vitalshift-release --out-dir artifacts/release/package \
+    --zip artifacts/release/vitalshift-synthetic.zip
+Keyboard: Tab through controls, arrow keys inside groups and the matrix,
+Escape closes the inspector.
+"""
 DEFAULT_CONFIG = ExperimentConfig()
 
 
@@ -68,12 +89,32 @@ def verify_release(out_dir: Path) -> dict[str, Any]:
     return manifest
 
 
+def build_zip(package_dir: Path, zip_path: Path) -> str:
+    manifest = verify_release(package_dir)
+    entries = {name: (package_dir / name).read_bytes() for name in [*manifest["files"], MANIFEST]}
+    entries["LICENSE"] = LICENSE.read_bytes()
+    entries["OFFLINE.txt"] = OFFLINE.encode("utf-8")
+    zip_path.parent.mkdir(parents=True, exist_ok=True)
+    with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED) as archive:
+        for name in sorted(entries):
+            info = zipfile.ZipInfo(name, ZIP_TIME)
+            info.compress_type = zipfile.ZIP_DEFLATED
+            info.external_attr = 0o644 << 16
+            archive.writestr(info, entries[name])
+    digest = _digest(zip_path)
+    zip_path.with_name(zip_path.name + ".sha256").write_text(
+        f"{digest}  {zip_path.name}\n", encoding="utf-8"
+    )
+    return digest
+
+
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="vitalshift-release")
     parser.add_argument("--out-dir", type=Path, default=Path("artifacts/release"))
     parser.add_argument("--trials", type=int, default=DEFAULT_CONFIG.n_trials)
     parser.add_argument("--patients", type=int, default=DEFAULT_CONFIG.n_patients)
     parser.add_argument("--verify", action="store_true")
+    parser.add_argument("--zip", type=Path)
     return parser
 
 
@@ -86,6 +127,8 @@ def main(argv: Sequence[str], environ: Mapping[str, str]) -> int:
             settings = Settings.from_env(environ)
             config = replace(DEFAULT_CONFIG, n_trials=args.trials, n_patients=args.patients)
             build_release(args.out_dir, settings.random_seed, config)
+            if args.zip:
+                build_zip(args.out_dir, args.zip)
     except VitalShiftError as error:
         print(f"release failed: {error}", file=sys.stderr)
         return 1

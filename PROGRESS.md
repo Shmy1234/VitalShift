@@ -1,5 +1,13 @@
 # PROGRESS (rewrite each session; newest state only; under 60 lines)
 
+## 2026-12-12 offline distribution ZIP (round 4)
+- `vitalshift-release --zip PATH`: verifies the package, then writes a byte-reproducible ZIP (fixed timestamps, sorted entries) with index.html, study.json, manifest.json, LICENSE (Apache-2.0, packaged copy tested equal to repo LICENSE) and OFFLINE.txt (open/serve/verify/reproduce/keyboard instructions), plus `PATH.sha256`. Refuses unverified packages. CI workflow now builds and uploads the ZIP.
+- Creation command: `APP_ENV=release LOG_LEVEL=info RANDOM_SEED=1234 vitalshift-release --out-dir artifacts/release/package --zip artifacts/release/vitalshift-synthetic.zip`
+- Local result (not committed, artifacts/ ignored): sha256 2d13a120a4555f4bde4d8652626cd1873563812205b237a63ef7b2baba2fe736, 37,066 bytes, 10 seeds, simulated.
+- Fresh unzip to scratch: `--verify` PASS; served via stdlib HTTP on 127.0.0.1: index.html and study.json 200, lang/skip link present, all leakage checks passed, missing file 404.
+- Keyboard navigation and failure states: dashboard Node tests 24/24 PASS (focus retention, arrow-key navigation, Escape, empty/invalid/non-simulated studies). Real-browser and screen-reader pass not run.
+- Next gate: CI run of release-package.yml after push; owner screen-reader review.
+
 ## 2026-12-12 CI package workflow, entry points, recovery (round 3)
 - Protected changes for integration review: `pyproject.toml` adds `[project.scripts]` (vitalshift, vitalshift-demo, vitalshift-release -> `run()`); new `.github/workflows/release-package.yml` (contents: read, persist-credentials false, no deploy): dashboard Node tests, wheel build, clean-venv install, release build + verify, tampered package must fail, upload artifact (14 days). Existing `verify.yml` and guard untouched.
 - Release CLI returns exit 1 with a message on settings errors too.

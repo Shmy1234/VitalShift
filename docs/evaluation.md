@@ -37,3 +37,6 @@ describe simulations only.
 outputs, then writes a manifest of SHA-256 digests. `--verify` recomputes
 digests and rejects tampered, missing or leakage-failed packages. Everything
 in the package is simulated.
+
+`--zip PATH` produces a byte-reproducible offline archive with LICENSE,
+OFFLINE.txt and a sibling SHA-256 file, only from a verified package.
