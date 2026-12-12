@@ -3,7 +3,7 @@
 **Does an early-warning model learn patient risk, or a hospital's measurement habits?**
 VitalShift makes observation-policy shift visible: a seeded synthetic study, paired mitigation estimates, and an interactive research lab in one reproducible pipeline.
 
-`Python 3.11+` · `NumPy` · `scikit-learn` · `static HTML / CSS / JavaScript` · `76 Python + 22 Node tests`
+`Python 3.11+` · `NumPy` · `scikit-learn` · `static HTML / CSS / JavaScript` · `76 Python + 21 Node tests`
 
 ![VitalShift cross-site matrix with Site B to Site C intervals open beside the transfer findings](docs/images/dashboard-dark.png)
 
@@ -32,7 +32,7 @@ ECE is expected calibration error; its rise is mean external ECE minus in-site E
 | Verification / runtime evidence | Provenance | Reproduction / evidence |
 |---|---|---|
 | 76 Python tests passing; formatting, lint and types passing | `measured` locally | `bash ./verify --fast` |
-| 22 dashboard tests passing | `measured` locally | `node --test tests/dashboard.test.mjs` |
+| 21 dashboard tests passing | `measured` locally | `node --test tests/dashboard.test.mjs` |
 | Full default study around 6 seconds on a laptop | `measured` historical observation; hardware-dependent | `Measure-Command { .venv/Scripts/python -m vitalshift.demo --trials 10 --patients 800 }` after setup below |
 | 0 axe-core violations; 0 horizontal overflow at 1440px desktop and 375px mobile, both themes of the previous design | `measured` prior browser QA; automated checks do not establish full accessibility | Prior dashboard QA; regenerate with the demo command below, then repeat axe-core, keyboard and overflow checks at both viewport sizes |
 
