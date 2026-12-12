@@ -21,9 +21,9 @@ Runs the full 10-seed synthetic study (seed 1234, 800 training-site patients, 40
    - Click `Play` on the Measurement replay bar to watch marks accumulate hour by hour across both tracks through the simulated onset at 20h, then click `Step` or drag `Replay hour` to compare a single hour.
    - Click `B routine dense` to show how much denser routine sampling is on the exact same trajectory, then click `Draw a randomized-training policy` to preview the mitigation distribution.
 3. **Cross-site transfer results (`#results`)**:
-   - On `Site A: escalation`, read the four summary tiles (standard AUROC drop, policy-randomized AUROC drop, paired AUROC drop removed, paired ECE rise removed).
+   - On `Site A: escalation`, read the four rows under `Transfer findings` beside the matrix (standard AUROC drop, policy-randomized AUROC drop, paired AUROC drop removed, paired ECE rise removed).
    - Switch `Training site` to `Site B: routine dense` to show the largest cross-site AUROC loss and where policy randomization helps with a confidence interval above zero.
-   - Switch to `Site C: routine sparse` and point out the caveat directly below the tiles: in-site AUROC is lowest (`0.584`), so its standard drop is negative because denser sites are easier.
+   - Switch to `Site C: routine sparse` and point out the caveat directly below the findings: in-site AUROC is lowest (`0.584`), so its standard drop is negative because denser sites are easier.
 4. **Matrix and curve inspector (`#matrix`)**:
    - Switch `Metric` between `AUROC` and `ECE`.
    - Open `Intervals` on the `B routine dense` to `C routine sparse` cell, then click `Inspect curves` to open the side-by-side ROC and calibration plots with the paired mitigation interval.
@@ -37,7 +37,7 @@ Every number below is **simulated** on synthetic patients (research use only, no
 2. **AUROC drop removed by policy randomization at Site B**: `+0.037` paired per seed (95% CI `0.003` to `0.072`, simulated), reducing the drop from `+0.096` to `+0.058` (`0.037` to `0.077`).
 3. **Calibration error (ECE rise) removed by policy randomization**: `+0.050` at Site B (`0.013` to `0.113`), `+0.057` at Site C (`0.025` to `0.091`), and `+0.008` at Site A (`0.001` to `0.016`), all paired per seed and simulated.
 4. **Honest negative/null caveats**: At Site A (escalation), paired AUROC drop removed is `+0.009` (`-0.005` to `0.026`, interval includes zero). Across all three sites, in-site standard AUROC is weak (`0.584` to `0.678`), and Site C's standard AUROC drop is `-0.014` (`-0.069` to `0.033`) because sparse training data loses signal rather than learning a dense shortcut.
-5. **Verification footprint**: `76` Python tests (`bash ./verify --fast`) and `22` Node dashboard tests (`node --test tests/dashboard.test.mjs`) pass locally.
+5. **Verification footprint**: `76` Python tests (`bash ./verify --fast`) and `21` Node dashboard tests (`node --test tests/dashboard.test.mjs`) pass locally.
 
 ## One design idea worth highlighting
 

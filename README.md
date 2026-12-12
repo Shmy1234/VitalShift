@@ -5,7 +5,7 @@ VitalShift makes observation-policy shift visible: a seeded synthetic study, pai
 
 `Python 3.11+` · `NumPy` · `scikit-learn` · `static HTML / CSS / JavaScript` · `76 Python + 22 Node tests`
 
-![VitalShift dark dashboard: the same hidden trajectory observed under two different measurement policies](docs/images/dashboard-dark.png)
+![VitalShift cross-site matrix with Site B to Site C intervals open beside the transfer findings](docs/images/dashboard-dark.png)
 
 ## Headline Performance & Verification Metrics
 
@@ -34,7 +34,7 @@ ECE is expected calibration error; its rise is mean external ECE minus in-site E
 | 76 Python tests passing; formatting, lint and types passing | `measured` locally | `bash ./verify --fast` |
 | 22 dashboard tests passing | `measured` locally | `node --test tests/dashboard.test.mjs` |
 | Full default study around 6 seconds on a laptop | `measured` historical observation; hardware-dependent | `Measure-Command { .venv/Scripts/python -m vitalshift.demo --trials 10 --patients 800 }` after setup below |
-| 0 axe-core violations; 0 horizontal overflow at 1440px desktop and 375px mobile, both themes | `measured` prior browser QA; automated checks do not establish full accessibility | Prior dashboard QA; regenerate with the demo command below, then repeat axe-core, keyboard and overflow checks at both viewport sizes |
+| 0 axe-core violations; 0 horizontal overflow at 1440px desktop and 375px mobile, both themes of the previous design | `measured` prior browser QA; automated checks do not establish full accessibility | Prior dashboard QA; regenerate with the demo command below, then repeat axe-core, keyboard and overflow checks at both viewport sizes |
 
 Reproduce every simulated result with the **exact seeded command sequence** in the demo section. The complete cross-site matrix, ROC and reliability curves, and intervals are written to `artifacts/demo/study.json`; aggregation lives in [study.py](src/vitalshift/study.py). Runtime and browser QA history are documented in [walkthrough notes](docs/video-notes.md) and [PROGRESS.md](PROGRESS.md).
 
@@ -44,7 +44,7 @@ Reproduce every simulated result with the **exact seeded command sequence** in t
 - **Make the intervention inspectable.** Policy-randomized training re-observes the same training patients under four sampled policies. The explorer compares schedules on the same trajectory and random variates, so the mechanism is visible hour by hour.
 - **Prevent patient and temporal leakage.** Patient-level splits keep identities apart. Last value, measured flag, time since measurement and measurement count use observations only up to each prediction time; the target is onset within the next six hours.
 - **Evaluate transfer and uncertainty together.** Every training site is tested against every test site for both methods over ten seeds. Paired effects, bootstrap intervals, ROC curves and calibration bins preserve the uncertainty behind the headline.
-- **Connect research code to a usable artifact.** A single command emits labelled JSON and a self-contained dashboard with dark/light themes, shareable hash state, matrix curve inspection, keyboard controls, mobile cards and reduced-motion-aware replay.
+- **Connect research code to a usable artifact.** A single command emits labelled JSON and a self-contained dashboard in one fixed clinical-paper palette, shareable hash state, matrix curve inspection, keyboard controls, mobile cards and reduced-motion-aware replay.
 
 ## System Architecture
 
@@ -93,9 +93,9 @@ This generates `artifacts/demo/study.json` and `artifacts/demo/index.html`, then
 | 30–45 s | In **Results**, switch training site to B, then A and C | Largest drop, null-effect caveat and negative-drop caveat remain visible together |
 | 45–60 s | Toggle **AUROC / ECE**, open a matrix cell's **Intervals**, then **Inspect curves** | Discrimination, calibration and paired uncertainty tell different parts of the story |
 
-| Light · desktop | Dark · mobile |
+| Desktop | Mobile |
 |---|---|
-| ![VitalShift light dashboard with paired observation schedules](docs/images/dashboard-light.png) | ![VitalShift mobile dashboard with stacked policy controls and schedules](docs/images/dashboard-mobile.png) |
+| ![VitalShift study view: train by test site matrix and transfer findings](docs/images/dashboard-light.png) | ![VitalShift mobile layout with the cross-site matrix first](docs/images/dashboard-mobile.png) |
 
 For a longer presentation, use the [video walkthrough](docs/video-notes.md). For a smaller experiment, run `.venv/Scripts/python -m vitalshift.cli --out results.json` with the same environment.
 
