@@ -65,11 +65,11 @@ test('theme toggle switches dark and light modes and persists to storage', () =>
   const toggle = page.document.getElementById('theme');
   assert.equal(page.document.documentElement.getAttribute('data-theme'), 'dark');
   assert.equal(toggle.textContent, 'Light');
-  assert.equal(toggle.getAttribute('aria-pressed'), 'false');
+  assert.equal(toggle.getAttribute('aria-label'), 'Switch to light theme');
   toggle.click();
   assert.equal(page.document.documentElement.getAttribute('data-theme'), 'light');
   assert.equal(toggle.textContent, 'Dark');
-  assert.equal(toggle.getAttribute('aria-pressed'), 'true');
+  assert.equal(toggle.getAttribute('aria-label'), 'Switch to dark theme');
   assert.equal(page.storage.get('vitalshift-theme'), 'light');
   assert.match(page.document.getElementById('status').textContent, /light theme/);
   toggle.click();
@@ -83,6 +83,9 @@ test('saved theme and URL theme parameter initialize theme mode', () => {
   const hashTheme = loadDashboard(sampleStudy(), '#theme=light&train=routine_sparse');
   assert.equal(hashTheme.document.documentElement.getAttribute('data-theme'), 'light');
   assert.equal(hashTheme.storage.get('vitalshift-theme'), undefined);
+  assert.match(hashTheme.location.hash, /theme=light/);
+  hashTheme.button('Dark').click();
+  assert.match(hashTheme.location.hash, /theme=dark/);
 });
 
 test('system theme initializes the dashboard unless a saved or shared theme overrides it', () => {
@@ -105,6 +108,13 @@ test('URL hash ignores invalid parameters and responds to hashchange', () => {
   assert.equal(page.button('ECE').getAttribute('aria-pressed'), 'true');
   assert.match(page.location.hash, /train=routine_sparse/);
   assert.match(page.location.hash, /metric=ece/);
+});
+
+test('section anchors keep the open comparison and do not overwrite the anchor', () => {
+  const page = loadDashboard(sampleStudy(), '#train=routine_dense&test=routine_sparse');
+  page.triggerHashChange('#foot');
+  assert.ok(page.document.getElementById('matrix-inspector-head'));
+  assert.equal(page.location.hash, '#foot');
 });
 
 test('policy presets, sliders, and redraw measurements update explorer state cleanly', () => {
@@ -292,4 +302,60 @@ test('shift interval plots avoid colliding axis ticks and provide exact interval
   assert.equal(shiftDetails.length, 2);
   assert.match(shiftDetails[1].textContent, /0\.006/);
   assert.match(shiftDetails[1].textContent, /95% CI -0\.008 to 0\.012/);
+});
+
+test('replay scrubs and steps through the same paired marks on a fixed trajectory', () => {
+  const page = loadDashboard(sampleStudy());
+  const hour = page.document.getElementById('replay-hour');
+  const svg = page.group('Synthetic measurement comparison');
+  const visibleMarks = () => page.all().filter((node) =>
+    node.getAttribute('data-measurement') === '' && node.getAttribute('visibility') !== 'hidden');
+  const original = visibleMarks();
+  const curves = svg.children.flatMap((track) => track.children.filter((node) => node.tagName === 'polyline'));
+  const points = curves.map((curve) => curve.getAttribute('points'));
+  assert.match(hour.getAttribute('aria-valuetext'), /^Hour 47 of 47/);
+
+  page.button('Reset').click();
+  assert.match(hour.getAttribute('aria-valuetext'), /^Hour 0 of 47/);
+  assert.ok(visibleMarks().every((mark) => mark.getAttribute('x') === '22.6'));
+  page.button('Step').click();
+  assert.match(hour.getAttribute('aria-valuetext'), /^Hour 1 of 47/);
+
+  hour.value = '47';
+  hour.dispatch('input');
+  assert.deepEqual(visibleMarks(), original);
+  assert.deepEqual(curves.map((curve) => curve.getAttribute('points')), points);
+});
+
+test('calibration markers share one area scale across methods and panels', () => {
+  const study = sampleStudy();
+  const stdHome = study.cells.find((c) => c.train === 'escalation' && c.method === 'standard' && c.test === 'escalation');
+  const rndHome = study.cells.find((c) => c.train === 'escalation' && c.method === 'randomized' && c.test === 'escalation');
+  const stdExt = study.cells.find((c) => c.train === 'escalation' && c.method === 'standard' && c.test === 'routine_dense');
+  stdHome.calibration = [
+    { count: 200, mean_prediction: 0.1, observed_rate: 0.11 },
+    { count: 800, mean_prediction: 0.2, observed_rate: 0.22 },
+  ];
+  rndHome.calibration = [
+    { count: 200, mean_prediction: 0.1, observed_rate: 0.12 },
+  ];
+  stdExt.calibration = [
+    { count: 200, mean_prediction: 0.1, observed_rate: 0.13 },
+    { count: 400, mean_prediction: 0.2, observed_rate: 0.21 },
+  ];
+  const page = loadDashboard(study);
+  const charts = page.byTag('svg').filter((svg) => String(svg.getAttribute('aria-label') || '').startsWith('Reliability diagram'));
+  const markerArea = (node) => (node.tagName === 'circle'
+    ? Math.PI * Number(node.getAttribute('r')) ** 2
+    : Number(node.getAttribute('width')) * Number(node.getAttribute('height')));
+  const findBinArea = (chart, tag, count) => {
+    const marker = chart.children.find((node) => node.tagName === tag && node.textContent.includes(`n=${count}`));
+    assert.ok(marker, `missing ${tag} marker for n=${count}`);
+    return markerArea(marker);
+  };
+  const stdArea = findBinArea(charts[0], 'rect', 200);
+  const rndArea = findBinArea(charts[0], 'circle', 200);
+  const extArea = findBinArea(charts[1], 'rect', 200);
+  assert.ok(Math.abs(stdArea - rndArea) < 1e-6);
+  assert.ok(Math.abs(stdArea - extArea) < 1e-6);
 });

@@ -132,6 +132,13 @@ summary { cursor: pointer; min-height: 36px; padding-block: 7px; }
 .comparison-heading span { color: var(--accent); font-size: 12px; text-transform: uppercase; letter-spacing: .06em; }
 .comparison-plot { max-width: 640px; margin-inline: auto; }
 .comparison-plot .track-title { font-weight: 650; fill: var(--text); }
+.replay { max-width: 640px; margin: 12px auto 0; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; border-block-start: 1px solid var(--border); padding-top: 12px; }
+.replay-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.replay-actions button:first-child { min-width: 72px; }
+.replay button[aria-disabled="true"] { color: var(--muted); cursor: default; background: var(--surface); }
+.replay-position { flex: 1 1 190px; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 8px; font-size: 14px; }
+.replay-position input { flex-basis: 100%; }
+.replay .caption { flex-basis: 100%; margin: 0; }
 .comparison > .caption { margin-block: 10px 0; }
 .measurement-times { margin-top: 0; }
 .measurement-times h4 { margin: 8px 0 4px; }
@@ -194,6 +201,24 @@ footer p { max-width: 75ch; }
   button:hover:not(:focus-visible) { transition: background-color 120ms ease-out; }
 }
 @media (forced-colors: active) {
+  :root, :root[data-theme="dark"], :root[data-theme="light"] {
+    --canvas: Canvas;
+    --surface: Canvas;
+    --surface-2: Canvas;
+    --text: CanvasText;
+    --muted: CanvasText;
+    --border: CanvasText;
+    --control-border: ButtonBorder;
+    --grid: GrayText;
+    --accent: Highlight;
+    --accent-ink: HighlightText;
+    --standard: CanvasText;
+    --cobalt: LinkText;
+    --danger: Highlight;
+    --brand-subtle: Canvas;
+    --focus: Highlight;
+  }
+  .comparison-plot [data-policy-track] > rect:first-child { stroke: CanvasText; }
   button[aria-pressed="true"]:not(#theme) { outline: 2px solid Highlight; outline-offset: -4px; }
   tr.active-row th { border-inline-start: 3px solid Highlight; }
 }
