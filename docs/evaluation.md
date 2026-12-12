@@ -40,3 +40,7 @@ in the package is simulated.
 
 `--zip PATH` produces a byte-reproducible offline archive with LICENSE,
 OFFLINE.txt and a sibling SHA-256 file, only from a verified package.
+
+Output safety: builds never delete unknown content. Existing outputs are
+replaced only when they are prior simulated releases (or prior VitalShift
+archives), never through links, via unique staging with restore on failure.

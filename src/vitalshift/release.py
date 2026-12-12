@@ -2,8 +2,11 @@ import argparse
 import hashlib
 import json
 import os
+import re
 import shutil
+import stat
 import sys
+import tempfile
 import zipfile
 from collections.abc import Mapping, Sequence
 from dataclasses import asdict, replace
@@ -46,16 +49,44 @@ def _digest(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-def build_release(out_dir: Path, seed: int, config: ExperimentConfig) -> dict[str, Any]:
-    checks = audit_leakage(seed, config)
-    failed = [c["name"] for c in checks if not c["passed"]]
-    if failed:
-        raise ReleaseError(f"leakage checks failed: {', '.join(failed)}")
-    validate_config(config)
+RELEASE_FILES = frozenset({"index.html", "study.json", MANIFEST})
+ZIP_ENTRIES = frozenset({*RELEASE_FILES, "LICENSE", "OFFLINE.txt"})
+SIDECAR = re.compile(r"[0-9a-f]{64}  \S+\n")
+REPARSE_POINT = 0x400
+
+
+def _is_link(path: Path) -> bool:
+    try:
+        info = path.lstat()
+    except FileNotFoundError:
+        return False
+    attributes = getattr(info, "st_file_attributes", 0)
+    return stat.S_ISLNK(info.st_mode) or bool(attributes & REPARSE_POINT)
+
+
+def _check_output_dir(out_dir: Path) -> bool:
+    if _is_link(out_dir) or _is_link(out_dir.parent):
+        raise ReleaseError(f"refusing linked output {out_dir}")
+    if not out_dir.exists():
+        return False
+    if not out_dir.is_dir():
+        raise ReleaseError(f"output {out_dir} is not a directory")
+    names = {child.name for child in out_dir.iterdir()}
+    if not names:
+        return True
+    if not names <= RELEASE_FILES or MANIFEST not in names:
+        raise ReleaseError(f"refusing to replace unrelated content in {out_dir}")
+    try:
+        manifest = json.loads((out_dir / MANIFEST).read_text(encoding="utf-8"))
+    except (OSError, ValueError) as error:
+        raise ReleaseError(f"refusing to replace unrelated content in {out_dir}") from error
+    if not isinstance(manifest, dict) or manifest.get("label") != "simulated":
+        raise ReleaseError(f"refusing to replace unrelated content in {out_dir}")
+    return True
+
+
+def _write_package(staging: Path, seed: int, config: ExperimentConfig) -> dict[str, Any]:
     study = run_study(seed, config)
-    staging = out_dir.with_name(out_dir.name + ".partial")
-    shutil.rmtree(staging, ignore_errors=True)
-    staging.mkdir(parents=True)
     (staging / "study.json").write_text(json.dumps(study, indent=2, sort_keys=True), "utf-8")
     (staging / "index.html").write_text(render_dashboard(study), "utf-8")
     manifest = {
@@ -68,8 +99,40 @@ def build_release(out_dir: Path, seed: int, config: ExperimentConfig) -> dict[st
         "files": {name: _digest(staging / name) for name in ("index.html", "study.json")},
     }
     (staging / MANIFEST).write_text(json.dumps(manifest, indent=2, sort_keys=True), "utf-8")
-    shutil.rmtree(out_dir, ignore_errors=True)
-    staging.replace(out_dir)
+    return manifest
+
+
+def _swap_in(staging: Path, out_dir: Path, existed: bool) -> None:
+    if not existed:
+        staging.replace(out_dir)
+        return
+    backup = Path(tempfile.mkdtemp(prefix=f".{out_dir.name}.old-", dir=out_dir.parent))
+    backup.rmdir()
+    out_dir.replace(backup)
+    try:
+        staging.replace(out_dir)
+    except OSError:
+        backup.replace(out_dir)
+        raise
+    shutil.rmtree(backup)
+
+
+def build_release(out_dir: Path, seed: int, config: ExperimentConfig) -> dict[str, Any]:
+    checks = audit_leakage(seed, config)
+    failed = [c["name"] for c in checks if not c["passed"]]
+    if failed:
+        raise ReleaseError(f"leakage checks failed: {', '.join(failed)}")
+    validate_config(config)
+    existed = _check_output_dir(out_dir)
+    out_dir.parent.mkdir(parents=True, exist_ok=True)
+    staging = Path(tempfile.mkdtemp(prefix=f".{out_dir.name}.staging-", dir=out_dir.parent))
+    try:
+        manifest = _write_package(staging, seed, config)
+        _check_output_dir(out_dir)
+        _swap_in(staging, out_dir, existed)
+    finally:
+        if staging.exists():
+            shutil.rmtree(staging)
     return manifest
 
 
@@ -89,28 +152,60 @@ def verify_release(out_dir: Path) -> dict[str, Any]:
     return manifest
 
 
-def build_zip(package_dir: Path, zip_path: Path) -> str:
-    manifest = verify_release(package_dir)
-    entries = {name: (package_dir / name).read_bytes() for name in [*manifest["files"], MANIFEST]}
-    entries["LICENSE"] = LICENSE.read_bytes()
-    entries["OFFLINE.txt"] = OFFLINE.encode("utf-8")
-    zip_path.parent.mkdir(parents=True, exist_ok=True)
-    with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED) as archive:
+def _check_zip_target(zip_path: Path, sidecar: Path) -> None:
+    for path in (zip_path, sidecar, zip_path.parent):
+        if _is_link(path):
+            raise ReleaseError(f"refusing linked path {path}")
+    if zip_path.exists():
+        if not zip_path.is_file():
+            raise ReleaseError(f"refusing to replace unrelated {zip_path}")
+        try:
+            with zipfile.ZipFile(zip_path) as archive:
+                names = set(archive.namelist())
+        except (OSError, zipfile.BadZipFile) as error:
+            raise ReleaseError(f"refusing to replace unrelated {zip_path}") from error
+        if names != ZIP_ENTRIES:
+            raise ReleaseError(f"refusing to replace unrelated {zip_path}")
+    if sidecar.exists():
+        text = sidecar.read_text(encoding="utf-8") if sidecar.is_file() else ""
+        if not SIDECAR.fullmatch(text):
+            raise ReleaseError(f"refusing to replace unrelated {sidecar}")
+
+
+def _write_zip(target: Path, entries: dict[str, bytes]) -> None:
+    with zipfile.ZipFile(target, "w", zipfile.ZIP_DEFLATED) as archive:
         for name in sorted(entries):
             info = zipfile.ZipInfo(name, ZIP_TIME)
             info.compress_type = zipfile.ZIP_DEFLATED
             info.external_attr = 0o644 << 16
             archive.writestr(info, entries[name])
-    digest = _digest(zip_path)
-    zip_path.with_name(zip_path.name + ".sha256").write_text(
-        f"{digest}  {zip_path.name}\n", encoding="utf-8"
-    )
+
+
+def build_zip(package_dir: Path, zip_path: Path) -> str:
+    manifest = verify_release(package_dir)
+    sidecar = zip_path.with_name(zip_path.name + ".sha256")
+    _check_zip_target(zip_path, sidecar)
+    entries = {name: (package_dir / name).read_bytes() for name in [*manifest["files"], MANIFEST]}
+    entries["LICENSE"] = LICENSE.read_bytes()
+    entries["OFFLINE.txt"] = OFFLINE.encode("utf-8")
+    zip_path.parent.mkdir(parents=True, exist_ok=True)
+    handle, name = tempfile.mkstemp(prefix=f".{zip_path.name}.", dir=zip_path.parent)
+    os.close(handle)
+    temporary = Path(name)
+    try:
+        _write_zip(temporary, entries)
+        digest = _digest(temporary)
+        _check_zip_target(zip_path, sidecar)
+        temporary.replace(zip_path)
+    finally:
+        temporary.unlink(missing_ok=True)
+    sidecar.write_text(f"{digest}  {zip_path.name}\n", encoding="utf-8")
     return digest
 
 
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="vitalshift-release")
-    parser.add_argument("--out-dir", type=Path, default=Path("artifacts/release"))
+    parser.add_argument("--out-dir", type=Path, default=Path("artifacts/release/package"))
     parser.add_argument("--trials", type=int, default=DEFAULT_CONFIG.n_trials)
     parser.add_argument("--patients", type=int, default=DEFAULT_CONFIG.n_patients)
     parser.add_argument("--verify", action="store_true")

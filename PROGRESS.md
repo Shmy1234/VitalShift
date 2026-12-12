@@ -1,5 +1,11 @@
 # PROGRESS (rewrite each session; newest state only; under 60 lines)
 
+## 2026-12-12 release output safety fix (round 4b)
+- Fixed: `build_release` no longer deletes `out_dir` or a `.partial` sibling. It stages in a unique temp dir beside the output, refuses symlinked/junctioned output or parent, a non-directory, or nonempty content that is not a prior simulated release, re-checks before swap, swaps via unique backup, restores on failure and removes only its own staging.
+- `build_zip` writes to a unique temp file and replaces only a prior VitalShift archive (exact entry set) and a well-formed `.sha256` sidecar; unrelated files, foreign ZIPs and links are refused untouched.
+- Default `--out-dir` is now `artifacts/release/package`.
+- Evidence: `tests/test_release_safety.py` with disposable sentinel dirs: unrelated dir, file target, junction output (Windows `mklink /J`), existing `.partial`, rebuild, failure mid-render preserves prior release, ZIP overwrite refusals; 17 passed, 1 skipped (file symlink needs privilege on this host). `./verify --fast` PASS; dashboard 24/24. Rebuilt release ZIP digest unchanged (2d13a120...e736); fresh unzip verifies; `--out-dir artifacts` refused with exit 1.
+
 ## 2026-12-12 offline distribution ZIP (round 4)
 - `vitalshift-release --zip PATH`: verifies the package, then writes a byte-reproducible ZIP (fixed timestamps, sorted entries) with index.html, study.json, manifest.json, LICENSE (Apache-2.0, packaged copy tested equal to repo LICENSE) and OFFLINE.txt (open/serve/verify/reproduce/keyboard instructions), plus `PATH.sha256`. Refuses unverified packages. CI workflow now builds and uploads the ZIP.
 - Creation command: `APP_ENV=release LOG_LEVEL=info RANDOM_SEED=1234 vitalshift-release --out-dir artifacts/release/package --zip artifacts/release/vitalshift-synthetic.zip`
