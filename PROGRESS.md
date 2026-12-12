@@ -25,3 +25,7 @@
 - Hosted GitHub Actions run of `release-package.yml` (blocked: local-only, no push/PR/deploy authorized).
 - Manual screen-reader (NVDA/VoiceOver) audio pass.
 - Static hosting / PyPI publish (blocked: requires owner approval & push).
+
+## 2026-12-12 - Targeted design fixes
+
+The simulated dashboard opens at the matrix. Shared shading replaces boxed cells while dashed held-out outlines and the selection indicator remain.

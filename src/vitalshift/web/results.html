@@ -117,7 +117,7 @@ function matrix() {
   const metricHelp = isA ? "AUROC measures discrimination. Higher is better." : "ECE is expected calibration error (10 equal-width bins). Lower is better.";
   return h("section", { id: "matrix", "aria-labelledby": "m-head" },
     h("div", { class: "matrix-heading" },
-      h("h2", { id: "m-head" }, "Train and test across sites"),
+      h("h1", { id: "m-head" }, "Train and test across sites"),
       h("div", { class: "toolbar" }, h("span", { class: "toolbar-label" }, "Metric"), seg("Metric", [["auroc", "AUROC"], ["ece", "ECE"]], state.metric, (v) => {
         state.metric = v;
         render();
