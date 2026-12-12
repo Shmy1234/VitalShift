@@ -65,11 +65,11 @@ test('theme toggle switches dark and light modes and persists to storage', () =>
   const toggle = page.document.getElementById('theme');
   assert.equal(page.document.documentElement.getAttribute('data-theme'), 'dark');
   assert.equal(toggle.textContent, 'Light');
-  assert.equal(toggle.getAttribute('aria-pressed'), 'false');
+  assert.equal(toggle.getAttribute('aria-label'), 'Switch to light theme');
   toggle.click();
   assert.equal(page.document.documentElement.getAttribute('data-theme'), 'light');
   assert.equal(toggle.textContent, 'Dark');
-  assert.equal(toggle.getAttribute('aria-pressed'), 'true');
+  assert.equal(toggle.getAttribute('aria-label'), 'Switch to dark theme');
   assert.equal(page.storage.get('vitalshift-theme'), 'light');
   assert.match(page.document.getElementById('status').textContent, /light theme/);
   toggle.click();
@@ -83,6 +83,9 @@ test('saved theme and URL theme parameter initialize theme mode', () => {
   const hashTheme = loadDashboard(sampleStudy(), '#theme=light&train=routine_sparse');
   assert.equal(hashTheme.document.documentElement.getAttribute('data-theme'), 'light');
   assert.equal(hashTheme.storage.get('vitalshift-theme'), undefined);
+  assert.match(hashTheme.location.hash, /theme=light/);
+  hashTheme.button('Dark').click();
+  assert.match(hashTheme.location.hash, /theme=dark/);
 });
 
 test('system theme initializes the dashboard unless a saved or shared theme overrides it', () => {
@@ -105,6 +108,13 @@ test('URL hash ignores invalid parameters and responds to hashchange', () => {
   assert.equal(page.button('ECE').getAttribute('aria-pressed'), 'true');
   assert.match(page.location.hash, /train=routine_sparse/);
   assert.match(page.location.hash, /metric=ece/);
+});
+
+test('section anchors keep the open comparison and do not overwrite the anchor', () => {
+  const page = loadDashboard(sampleStudy(), '#train=routine_dense&test=routine_sparse');
+  page.triggerHashChange('#foot');
+  assert.ok(page.document.getElementById('matrix-inspector-head'));
+  assert.equal(page.location.hash, '#foot');
 });
 
 test('policy presets, sliders, and redraw measurements update explorer state cleanly', () => {

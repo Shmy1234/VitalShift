@@ -77,6 +77,7 @@ export function loadDashboard(study, hashOrOptions = '') {
     ['div', 'status', { role: 'status', 'aria-live': 'polite' }],
     ['main', 'app', { tabindex: '-1' }],
     ['footer', 'foot'],
+    ['nav', 'study-nav'],
     ['button', 'theme', { type: 'button' }],
   ];
   for (const [tag, id, attrs] of initialNodes) {

@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>VitalShift | Observation research lab</title>
 __STYLES_HTML__
+<noscript><style>.loading { display: none; }</style></noscript>
 </head>
 <body>
 <a class="skip" href="#app">Skip to study</a>
@@ -17,12 +18,12 @@ __STYLES_HTML__
     </svg>
     <span>VitalShift</span>
   </div>
-  <nav aria-label="Study navigation">
+  <nav id="study-nav" aria-label="Study navigation" hidden>
     <a href="#explore">Explore</a>
     <a href="#results">Results</a>
     <a href="#foot">Methods</a>
   </nav>
-  <button id="theme" type="button" aria-label="Switch to light theme" aria-pressed="false">Light</button>
+  <button id="theme" type="button" hidden>Light</button>
 </header>
 <section class="intro" aria-labelledby="page-title">
   <div>
@@ -34,10 +35,15 @@ __STYLES_HTML__
     <p class="study-label"><span>Simulated</span> Synthetic data. Research use only.</p>
   </div>
 </section>
-<noscript><p class="notice error">Enable JavaScript to explore the charts, or <a href="study.json">open the study data</a>.</p><style>.loading { display: none; }</style></noscript>
 <div id="status" class="sr" role="status" aria-live="polite" aria-atomic="true"></div>
-<main id="app" tabindex="-1" aria-busy="true"><p class="notice loading">Loading the embedded study&hellip;</p></main>
-<footer id="foot" tabindex="-1"></footer>
+<main id="app" tabindex="-1">
+  <p class="notice loading" role="status">Loading the embedded study&hellip;</p>
+  <noscript><p class="notice">Enable JavaScript to explore the charts, or <a href="study.json">open the study data</a>.</p></noscript>
+</main>
+<footer id="foot" tabindex="-1">
+  <h2>Methods and study data</h2>
+  <p>Regenerate with <code>python -m vitalshift.demo</code> or <a href="study.json">open the study data</a>.</p>
+</footer>
 </div>
 <script id="study" type="application/json">__STUDY_JSON__</script>
 <script>
@@ -47,9 +53,10 @@ const SITE_LABEL = { escalation: "Site A: escalation", routine_dense: "Site B: r
 const SHORT = { escalation: "A escalation", routine_dense: "B routine dense", routine_sparse: "C routine sparse" };
 const METHOD_LABEL = { standard: "Standard training", randomized: "Policy-randomized training" };
 const SIGNALS = ["signal 1", "signal 2", "signal 3"];
+const STUDY_ANCHORS = ["app", "explore", "results", "matrix", "foot"];
 const app = document.getElementById("app");
 const statusNode = document.getElementById("status");
-const state = { train: "escalation", test: null, metric: "auroc", policy: null, preset: "escalation", draw: 1, drawn: 0 };
+const state = { train: "escalation", test: null, metric: "auroc", theme: null, policy: null, preset: "escalation", draw: 1, drawn: 0 };
 let study;
 
 function announce(message) {
@@ -136,16 +143,20 @@ __EXPLORER_JS__
 function syncUrl() {
   const params = { train: state.train, metric: state.metric };
   if (state.test) params.test = state.test;
+  if (state.theme) params.theme = state.theme;
   const query = new URLSearchParams(params);
   try { history.replaceState(null, "", "#" + query.toString()); } catch (e) { }
 }
 
 function readUrl() {
+  if (STUDY_ANCHORS.includes(location.hash.slice(1))) return;
   const query = new URLSearchParams((location.hash || "").replace(/^#/, ""));
   if (sites().includes(query.get("train"))) state.train = query.get("train");
   state.test = sites().includes(query.get("test")) ? query.get("test") : null;
   if (["auroc", "ece"].includes(query.get("metric"))) state.metric = query.get("metric");
-  if (["dark", "light"].includes(query.get("theme"))) applyTheme(query.get("theme"), false);
+  const theme = query.get("theme");
+  state.theme = ["dark", "light"].includes(theme) ? theme : null;
+  if (state.theme) applyTheme(state.theme, false);
 }
 
 function render(sync = true) {
@@ -169,7 +180,7 @@ window.addEventListener("hashchange", () => {
 
 function footer() {
   const c = study.config;
-  document.getElementById("foot").append(
+  document.getElementById("foot").replaceChildren(
     h("h2", {}, "Methods and study data"),
     h("p", {}, study.disclaimer),
     h("p", {}, `Seeds ${study.seeds[0]} to ${study.seeds[study.seeds.length - 1]}; ${c.n_patients} training-site patients and ${c.n_test_patients} patients per other site per seed; prediction hours ${c.prediction_times.join(", ")}; label is onset within ${c.horizon} h; logistic regression on last value, measured flag, hours since last measurement and count per signal.`),
@@ -181,7 +192,6 @@ function applyTheme(t, persist = true) {
   const mode = t === "light" ? "light" : "dark";
   document.documentElement.setAttribute("data-theme", mode);
   themeButton.textContent = mode === "dark" ? "Light" : "Dark";
-  themeButton.setAttribute("aria-pressed", String(mode === "light"));
   themeButton.setAttribute("aria-label", mode === "dark" ? "Switch to light theme" : "Switch to dark theme");
   if (persist) {
     try { localStorage.setItem("vitalshift-theme", mode); } catch (e) { }
@@ -190,13 +200,19 @@ function applyTheme(t, persist = true) {
 themeButton.addEventListener("click", () => {
   const next = document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark";
   applyTheme(next);
+  if (state.theme) {
+    state.theme = next;
+    if (!STUDY_ANCHORS.includes(location.hash.slice(1))) syncUrl();
+  }
   announce(`Switched to ${next} theme`);
 });
 let saved = null;
 try { saved = localStorage.getItem("vitalshift-theme"); } catch (e) { }
 const systemTheme = window.matchMedia?.("(prefers-color-scheme: light)");
 applyTheme(saved || (systemTheme?.matches ? "light" : "dark"), false);
+themeButton.hidden = false;
 
+app.setAttribute("aria-busy", "true");
 try {
   study = JSON.parse(document.getElementById("study").textContent);
   if (!study.cells || study.cells.length === 0) {
@@ -205,13 +221,15 @@ try {
     setPreset("escalation");
     readUrl();
     const fragment = location.hash.slice(1);
-    const anchored = ["app", "explore", "results", "matrix", "foot"].includes(fragment);
+    const anchored = STUDY_ANCHORS.includes(fragment);
     render(!anchored);
     footer();
+    document.getElementById("study-nav").hidden = false;
     if (anchored) document.getElementById(fragment)?.scrollIntoView?.();
   }
-} catch (err) {
-  app.replaceChildren(h("section", { class: "notice error", role: "alert", "aria-labelledby": "error-head" }, h("h2", { id: "error-head" }, "Could not load results"), h("p", {}, `${err.message}. Regenerate them with `, h("code", {}, "python -m vitalshift.demo"), ".")));
+} catch {
+  study = null;
+  app.replaceChildren(h("section", { class: "notice error", role: "alert", "aria-labelledby": "error-head" }, h("h2", { id: "error-head" }, "Could not load results"), h("p", {}, "The embedded study is invalid or incomplete. Regenerate it with ", h("code", {}, "python -m vitalshift.demo"), ".")));
 } finally {
   app.setAttribute("aria-busy", "false");
 }
