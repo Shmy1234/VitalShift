@@ -8,7 +8,7 @@ from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
-from vitalshift.experiment import ExperimentConfig
+from vitalshift.experiment import ExperimentConfig, validate_config
 from vitalshift.settings import Settings
 from vitalshift.study import run_study
 
@@ -42,6 +42,7 @@ def main(argv: Sequence[str], environ: Mapping[str, str], opener: Callable[[str]
     args = _parser().parse_args(argv)
     settings = Settings.from_env(environ)
     config = replace(DEFAULT_CONFIG, n_trials=args.trials, n_patients=args.patients)
+    validate_config(config)
     study = run_study(settings.random_seed, config)
     args.out_dir.mkdir(parents=True, exist_ok=True)
     (args.out_dir / "study.json").write_text(

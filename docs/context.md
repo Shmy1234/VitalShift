@@ -1,4 +1,9 @@
 # VitalShift: context
+## Delivery contract
+- Web, synthetic research only. Open directly in the working tool. No marketing homepage.
+- Release scenario: Compare observation shifts on seeded synthetic cohorts with leakage and calibration checks.
+- Use this repository's own ignored .env. Keep the CPU fixture runnable without paid services.
+- Verify failure handling, clean install, packaging and online CPU execution. Record commands and gaps in PROGRESS.md.
 ## Purpose
 Medical models can learn hospital measurement practices that change across sites instead of robust physiological patterns. VitalShift serves clinical ML researchers studying observation-policy shifts, uncertainty and robustness.
 ## Required release
@@ -34,7 +39,7 @@ Medical models can learn hospital measurement practices that change across sites
 - Distinguish synthetic policy-shift robustness from measured cross-hospital generalization.
 - Report calibration, predictive quality, uncertainty and subgroup limits with repeated-trial uncertainty.
 - Separate estimated resources and appendix targets from measurements.
-- Registry status is planning; real clinical research is data-access-blocked, with no verified release.
+- Existing implementation. Verify from a clean install before any release claim.
 ## Key risks
 - Real data requires credentialing, DUA, ethics review and an approved execution environment.
 - Synthetic assumptions may not capture real clinical observation policies.

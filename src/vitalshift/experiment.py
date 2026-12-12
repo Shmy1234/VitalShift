@@ -3,6 +3,7 @@ from dataclasses import dataclass, field
 import numpy as np
 from numpy.typing import NDArray
 
+from vitalshift.errors import SettingsError
 from vitalshift.features import FeatureSet, build_features
 from vitalshift.metrics import auroc, bootstrap_interval, ece
 from vitalshift.models import LogisticPredictor, Predictor
@@ -68,6 +69,16 @@ class MethodSummary:
 class ExperimentSummary:
     n_trials: int
     methods: dict[str, MethodSummary]
+
+
+def validate_config(config: ExperimentConfig) -> None:
+    times = config.prediction_times
+    if config.n_trials < 1 or config.n_patients < 1:
+        raise SettingsError("trials and patients must be positive")
+    if config.horizon < 1 or not times or len(set(times)) != len(times):
+        raise SettingsError("need a positive horizon and distinct prediction hours")
+    if min(times) < 0 or max(times) + config.horizon >= config.physiology.n_steps:
+        raise SettingsError("prediction window must end inside the simulated clock")
 
 
 def _features(
@@ -170,6 +181,7 @@ def _summarize_method(
 
 
 def run_experiment(base_seed: int, config: ExperimentConfig) -> ExperimentSummary:
+    validate_config(config)
     trials = [run_trial(base_seed + index, config) for index in range(config.n_trials)]
     rng = np.random.default_rng(base_seed)
     return ExperimentSummary(

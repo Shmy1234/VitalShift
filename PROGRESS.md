@@ -1,5 +1,12 @@
 # PROGRESS (rewrite each session; newest state only; under 60 lines)
 
+## 2026-12-12 release-readiness slice (work/release-readiness)
+- Upstream audit of rvandewater/YAIB (MIT, af9a5b3) recorded in `docs/evaluation.md`: grouped-split concept adopted independently, integration deferred (Torch/CUDA, sklearn pin).
+- Added `validate_config`: positive trials/patients/horizon, distinct hours, window t + horizon inside the simulated clock; CLI and demo fail before running or writing.
+- ECE and reliability counts reject empty, misaligned, non-binary, non-finite or out-of-range inputs; endpoints 0 and 1 accepted.
+- Evidence: `./verify --fast` PASS (94 Python tests), dashboard Node tests 21/21 PASS, local Windows venv, single-thread CPU.
+- Next gate: owner review of release scope, then CI run of this branch and static synthetic-only dashboard hosting.
+
 ## Current goal
 v4 polish and video walkthrough readiness on branch `agent/v4-polish` (from `origin/main`): paired synthetic observation-schedule replay, study-state preservation across section links, forced-colors chart token mapping, shared calibration marker area scale, and `docs/video-notes.md`.
 

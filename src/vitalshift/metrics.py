@@ -11,7 +11,17 @@ def auroc(y: NDArray[np.int64], score: NDArray[np.float64]) -> float:
     return float(roc_auc_score(y, score))
 
 
+def check_calibration_inputs(y: NDArray[np.int64], probability: NDArray[np.float64]) -> None:
+    if len(y) == 0 or y.shape != probability.shape:
+        raise ValueError("calibration needs aligned nonempty labels and probabilities")
+    if not np.isin(y, (0, 1)).all():
+        raise ValueError("calibration labels must be binary")
+    if not (np.isfinite(probability).all() and ((probability >= 0) & (probability <= 1)).all()):
+        raise ValueError("calibration probabilities must be finite and within [0, 1]")
+
+
 def ece(y: NDArray[np.int64], probability: NDArray[np.float64]) -> float:
+    check_calibration_inputs(y, probability)
     bins = np.minimum((probability * ECE_BINS).astype(int), ECE_BINS - 1)
     total = 0.0
     for index in range(ECE_BINS):
