@@ -1,17 +1,46 @@
 "use client";
 import Link from "next/link";
 import Script from "next/script";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { usePathname, useSearchParams, useRouter } from "next/navigation";
 import { names, selection, query } from "@/server/runs/study";
-export function Challenge({ site }: { site: string }) {
+declare global {
+  interface Window {
+    turnstile?: {
+      render: (container: HTMLElement, options: { sitekey: string }) => string;
+      reset: (widgetId?: string) => void;
+      remove: (widgetId?: string) => void;
+    };
+  }
+}
+export function Challenge({ site, resetKey = 0 }: { site: string; resetKey?: number }) {
+  const container = useRef<HTMLDivElement>(null);
+  const widget = useRef<string | undefined>(undefined);
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    if (!site || !container.current) return;
+    const api = window.turnstile;
+    if (!api) return;
+    const id = api.render(container.current, { sitekey: site });
+    widget.current = id;
+    return () => {
+      api.remove(id);
+      widget.current = undefined;
+    };
+  }, [site, ready]);
+  useEffect(() => {
+    if (resetKey > 0 && widget.current && window.turnstile) {
+      window.turnstile.reset(widget.current);
+    }
+  }, [resetKey]);
   return site ? (
     <>
       <Script
-        src="https://challenges.cloudflare.com/turnstile/v0/api.js"
+        src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit"
         strategy="afterInteractive"
+        onReady={() => setReady(true)}
       />
-      <div className="cf-turnstile" data-sitekey={site} />
+      <div ref={container} className="cf-turnstile" />
     </>
   ) : null;
 }
@@ -24,6 +53,7 @@ export function Ask({ site, runs }: { site: string; runs: { id: string }[] }) {
   const [result, show] = useState("");
   const [busy, wait] = useState(false);
   const [citation, cite] = useState("");
+  const [attempt, setAttempt] = useState(0);
   async function submit(form: FormData) {
     wait(true);
     show("");
@@ -50,6 +80,7 @@ export function Ask({ site, runs }: { site: string; runs: { id: string }[] }) {
       show("Connection interrupted. Open the saved interval below.");
     } finally {
       wait(false);
+      setAttempt((n) => n + 1);
       router.refresh();
     }
   }
@@ -103,7 +134,7 @@ export function Ask({ site, runs }: { site: string; runs: { id: string }[] }) {
         required
         defaultValue="How uncertain is this estimate?"
       />
-      <Challenge site={site} />
+      <Challenge site={site} resetKey={attempt} />
       <button disabled={busy} className="primary">
         {busy ? "Reading interval…" : "Explain cell"}
       </button>

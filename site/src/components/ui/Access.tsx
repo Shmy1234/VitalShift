@@ -12,6 +12,7 @@ export function Access({
   site: string;
 }) {
   const [error, set] = useState("");
+  const [attempt, setAttempt] = useState(0);
   async function send(path: string, body: object, token = "") {
     set("");
     try {
@@ -23,12 +24,14 @@ export function Access({
       const data = await res.json();
       if (!res.ok) {
         set(data.message || "Check your details and try again.");
+        setAttempt((n) => n + 1);
         return;
       }
       const run = new URLSearchParams(location.search).get("copy");
       location.assign(data.url || (run && /^\d+$/.test(run) ? "/app/study-matrix/" + run : "/app"));
     } catch {
       set("Could not connect. Please retry.");
+      setAttempt((n) => n + 1);
     }
   }
   return (
@@ -73,7 +76,7 @@ export function Access({
             autoComplete={signup ? "new-password" : "current-password"}
           />
         </label>
-        {signup && <Challenge site={site} />}
+        {signup && <Challenge site={site} resetKey={attempt} />}
         <p role="alert">{error}</p>
         <button>{signup ? "Create account" : "Sign in"}</button>
       </form>

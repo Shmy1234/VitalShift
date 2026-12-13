@@ -24,8 +24,18 @@ export function sameOrigin(req: Request) {
       : new URL(req.url).origin)
   );
 }
+export function clientIp(req: Request) {
+  const custom = process.env.TRUST_PROXY_IP_HEADER?.trim().toLowerCase();
+  const raw =
+    req.headers.get("x-vercel-forwarded-for") ||
+    (custom ? req.headers.get(custom) : null) ||
+    req.headers.get("cf-connecting-ip") ||
+    req.headers.get("x-real-ip") ||
+    req.headers.get("x-forwarded-for");
+  return raw?.split(",")[0]?.trim() || "local";
+}
 export async function allow(req: Request, key: string, max: number) {
-  const ip = req.headers.get("x-vercel-forwarded-for") ?? "local";
+  const ip = clientIp(req);
   return consume(
     key +
       ":" +

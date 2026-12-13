@@ -68,6 +68,25 @@ test("public routes, account and library ownership", async ({ page }) => {
   await page.getByText("My synthetic study", { exact: true }).waitFor();
   await page.getByLabel("Move to").selectOption({ label: "Comparisons" });
   await expect(page.getByText("My synthetic study", { exact: true })).toHaveCount(0);
+  await page.getByRole("link", { name: "Library" }).first().click();
+  await page.getByText("Comparisons", { exact: true }).click();
+  await page.getByText("My synthetic study", { exact: true }).waitFor();
+  const ownerFolderUrl = page.url();
+  await page.getByText("Sign out").click();
+  await page.waitForURL("http://localhost:3287/");
+  const otherEmail = randomUUID() + "@example.com";
+  await page.goto("/sign-up");
+  await page.getByLabel("Name", { exact: true }).fill("Second reader");
+  await page.getByLabel("Email").fill(otherEmail);
+  await page.getByLabel("Password").fill(password);
+  await page.getByRole("button", { name: "Create account" }).click();
+  await page.waitForURL("**/app");
+  await page.getByRole("link", { name: "Library" }).first().click();
+  await expect(page.getByText("Comparisons", { exact: true })).toHaveCount(0);
+  await page.goto(ownerFolderUrl);
+  await expect(page.getByRole("heading", { name: "404" })).toBeVisible();
+  await expect(page.getByText("My synthetic study", { exact: true })).toHaveCount(0);
+  await page.goto("/app");
   await page.getByText("Sign out").click();
   await page.waitForURL("http://localhost:3287/");
   await page.goto("/sign-in");
@@ -75,6 +94,8 @@ test("public routes, account and library ownership", async ({ page }) => {
   await page.getByLabel("Password").fill(password);
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await page.waitForURL("**/app");
+  await page.goto(ownerFolderUrl);
+  await expect(page.getByText("My synthetic study", { exact: true })).toBeVisible();
 });
 test("guest routes, citations, quota, accessibility and themes", async ({ page }) => {
   mkdirSync("docs/screenshots", { recursive: true });
@@ -104,8 +125,10 @@ test("guest routes, citations, quota, accessibility and themes", async ({ page }
     await expect(page.locator("main h1")).toBeVisible();
     await audit(page);
     if (route === "/library") {
+      await expect(page.getByRole("button", { name: "New folder" })).toHaveCount(0);
       await page.getByText("Getting started").click();
       await expect(page.getByText("Duplicate to my workspace")).toHaveCount(3);
+      await expect(page.getByText("Organize", { exact: true })).toHaveCount(0);
       await audit(page);
     }
   }
