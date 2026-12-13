@@ -29,7 +29,7 @@ export type Entry = {
 };
 export const entries = (owner: string) =>
   rows<Entry>(
-    sql`select *,touched::text from entries where owner=${owner} order by touched desc,name`,
+    sql`select *,touched::text from entries where owner=${owner} order by entries.touched desc,entries.name`,
   );
 export async function initialize(owner: string) {
   await rows(sql`with added as (insert into workspace(owner) values (${owner}) on conflict do nothing returning owner),

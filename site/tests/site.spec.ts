@@ -82,7 +82,7 @@ test("guest routes, citations, quota, accessibility and themes", async ({ page }
   await page.getByLabel("Next example").click();
   await page.getByText("Open in demo").click();
   await page.waitForURL(/study-matrix.*train=0/);
-  await page.getByLabel("Metric", { exact: true }).first().selectOption("ece");
+  await page.getByRole("combobox", { name: "Metric", exact: true }).first().selectOption("ece");
   await expect(page.locator(".evidence h2")).toContainText("ECE");
   await page.keyboard.press("Control+j");
   await expect(page.getByRole("dialog")).toBeVisible();
