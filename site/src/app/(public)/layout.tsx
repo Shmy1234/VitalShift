@@ -9,6 +9,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
         <span>VitalShift · Synthetic research only</span>
         <nav>
           <Link href="/ai">AI</Link>
+          <Link href="/download">Download</Link>
           <Link href="/privacy">Privacy</Link>
           <Link href="/terms">Terms</Link>
         </nav>

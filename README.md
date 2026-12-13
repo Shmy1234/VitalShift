@@ -46,7 +46,7 @@ Reproduce every simulated result with the **exact seeded command sequence** in t
 - **Make the intervention inspectable.** Policy-randomized training re-observes the same training patients under four sampled policies. The explorer compares schedules on the same trajectory and random variates, so the mechanism is visible hour by hour.
 - **Prevent patient and temporal leakage.** Patient-level splits keep identities apart. Last value, measured flag, time since measurement and measurement count use observations only up to each prediction time; the target is onset within the next six hours.
 - **Evaluate transfer and uncertainty together.** Every training site is tested against every test site for both methods over ten seeds. Paired effects, bootstrap intervals, ROC curves and calibration bins preserve the uncertainty behind the headline.
-- **Connect research code to a usable artifact.** A single command emits labelled JSON and a self-contained dashboard in one fixed clinical-paper palette, shareable hash state, matrix curve inspection, keyboard controls, mobile cards and reduced-motion-aware replay.
+- **Connect research code to a usable artifact.** A single command emits labelled JSON and a self-contained dashboard in one fixed clinical palette, shareable hash state, matrix curve inspection, keyboard controls, mobile cards and reduced-motion-aware replay.
 
 ## System Architecture
 
