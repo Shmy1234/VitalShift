@@ -1,11 +1,13 @@
 # VitalShift | Same physiology. Different observations.
 
+Start with the [VitalShift site](site/README.md) for the guest demo, saved studies, synthetic matrix, trajectories and cited interval explanations. The original offline report remains a reproducible Python export.
+
 **Does an early-warning model learn patient risk, or a hospital's measurement habits?**
 VitalShift makes observation-policy shift visible: a seeded synthetic study, paired mitigation estimates, and an interactive research lab in one reproducible pipeline.
 
-`Python 3.11+` · `NumPy` · `scikit-learn` · `static HTML / CSS / JavaScript` · `76 Python + 21 Node tests`
+`Python 3.11+` · `NumPy` · `scikit-learn` · `Next.js 16 / TypeScript / Postgres` · `76 Python + 21 Node tests`
 
-![VitalShift cross-site matrix with Site B to Site C intervals open beside the transfer findings](docs/images/dashboard-dark.png)
+![VitalShift cross-site matrix with Site B to Site C intervals open beside the transfer findings](site/docs/screenshots/matrix-desktop-dark.png)
 
 ## Headline Performance & Verification Metrics
 
@@ -44,7 +46,7 @@ Reproduce every simulated result with the **exact seeded command sequence** in t
 - **Make the intervention inspectable.** Policy-randomized training re-observes the same training patients under four sampled policies. The explorer compares schedules on the same trajectory and random variates, so the mechanism is visible hour by hour.
 - **Prevent patient and temporal leakage.** Patient-level splits keep identities apart. Last value, measured flag, time since measurement and measurement count use observations only up to each prediction time; the target is onset within the next six hours.
 - **Evaluate transfer and uncertainty together.** Every training site is tested against every test site for both methods over ten seeds. Paired effects, bootstrap intervals, ROC curves and calibration bins preserve the uncertainty behind the headline.
-- **Connect research code to a usable artifact.** A single command emits labelled JSON and a self-contained dashboard in one fixed clinical-paper palette, shareable hash state, matrix curve inspection, keyboard controls, mobile cards and reduced-motion-aware replay.
+- **Connect research code to a usable artifact.** A single command emits labelled JSON and a self-contained dashboard in one fixed clinical palette, shareable hash state, matrix curve inspection, keyboard controls, mobile cards and reduced-motion-aware replay.
 
 ## System Architecture
 
