@@ -1,0 +1,52 @@
+name: VitalShift site
+on:
+  pull_request:
+  push:
+    branches: [main]
+jobs:
+  study:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_PASSWORD: local
+          POSTGRES_DB: vitalshift_dev
+        ports:
+          - 5432:5432
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgres://postgres:local@localhost:5432/vitalshift_dev
+      BETTER_AUTH_SECRET: ephemeral-ci-only-credential-for-tests-1234
+      BETTER_AUTH_URL: http://localhost:3287
+      OPENBLAS_NUM_THREADS: 1
+    defaults:
+      run:
+        working-directory: site
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: site/package-lock.json
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install -r ../requirements-dev.txt
+      - run: PYTHONPATH=../src python scripts/grid.py
+      - run: npm ci
+      - run: npm run migrate && npm run seed
+      - run: npm run lint && npm run typecheck && npm test
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - run: npm run e2e
+      - name: Publish synthetic studies
+        if: github.event_name == 'push'
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          BETTER_AUTH_SECRET: ${{ secrets.BETTER_AUTH_SECRET }}
+        run: |
+          if [ -n "$DATABASE_URL" ] && [ -n "$BETTER_AUTH_SECRET" ]; then
+            npm run migrate && npm run seed
+          fi

@@ -1,11 +1,13 @@
 # VitalShift | Same physiology. Different observations.
 
+Start with the [VitalShift site](site/README.md) for the guest demo, saved studies, synthetic matrix, trajectories and cited interval explanations. The original offline report remains a reproducible Python export.
+
 **Does an early-warning model learn patient risk, or a hospital's measurement habits?**
 VitalShift makes observation-policy shift visible: a seeded synthetic study, paired mitigation estimates, and an interactive research lab in one reproducible pipeline.
 
-`Python 3.11+` · `NumPy` · `scikit-learn` · `static HTML / CSS / JavaScript` · `76 Python + 21 Node tests`
+`Python 3.11+` · `NumPy` · `scikit-learn` · `Next.js 16 / TypeScript / Postgres` · `76 Python + 21 Node tests`
 
-![VitalShift cross-site matrix with Site B to Site C intervals open beside the transfer findings](docs/images/dashboard-dark.png)
+![VitalShift cross-site matrix with Site B to Site C intervals open beside the transfer findings](site/docs/screenshots/matrix-desktop-dark.png)
 
 ## Headline Performance & Verification Metrics
 
