@@ -67,6 +67,17 @@ export function Hills({ still = false }: { still?: boolean }) {
         strokeDasharray="90 1800"
         fill="none"
       />
+      {[0, 1, 2, 3, 4, 5].map((i) => (
+        <circle
+          key={i}
+          className="sample"
+          r="5"
+          style={{
+            offsetPath: "path('" + pulse + "')",
+            animationDelay: -i * (i % 2 ? 2.6 : 1.4) + "s",
+          }}
+        />
+      ))}
       <g fill="var(--front)">
         <path d="M0 362Q120 360 238 416C570 567 808 405 1030 434S1274 396 1440 386V530H0" />
         {Array.from({ length: 82 }, (_, i) => {
