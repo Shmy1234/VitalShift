@@ -210,14 +210,15 @@ footer nav {
   isolation: isolate;
   background: var(--sky);
   text-align: center;
+  overflow: clip;
   min-height: clamp(570px, 45vw, 750px);
   padding: clamp(38px, 5vw, 90px) 18px 0;
 }
 .hills {
   position: absolute;
-  inset: auto 0 0;
-  width: 100%;
-  height: 100%;
+  inset: auto -2px -2px;
+  width: calc(100% + 4px);
+  height: calc(100% + 2px);
   z-index: -1;
 }
 .moving .trace {
@@ -595,4 +596,134 @@ dialog::backdrop {
   object-fit: contain;
   background: #f3f7f8;
   border-radius: 12px;
+}
+.metrics dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 16px;
+  width: min(1080px, 88%);
+  margin: 40px auto 0;
+}
+.metrics dl > div {
+  position: relative;
+  padding: 22px 22px 20px;
+  border-radius: 16px;
+  border: 1px solid var(--line);
+  background:
+    radial-gradient(
+      120% 90% at 0% 0%,
+      color-mix(in oklab, var(--accent) 14%, transparent),
+      transparent 60%
+    ),
+    var(--paper);
+  box-shadow: 0 1px 0 color-mix(in oklab, var(--ink) 6%, transparent);
+  transition:
+    transform 0.25s ease,
+    box-shadow 0.25s ease,
+    border-color 0.25s ease;
+}
+.metrics dl > div:hover {
+  transform: translateY(-4px);
+  border-color: var(--accent);
+  box-shadow: 0 14px 34px -18px color-mix(in oklab, var(--accent) 70%, transparent);
+}
+.metrics dt {
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+.metrics dd {
+  margin: 8px 0 0;
+  font-family: "IBM Plex Mono", monospace;
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1.5;
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+}
+.reveal > *,
+.reveal dl > div {
+  opacity: 0;
+  translate: 0 18px;
+  transition:
+    opacity 0.7s ease,
+    translate 0.7s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+.reveal.shown > *,
+.reveal.shown dl > div {
+  opacity: 1;
+  translate: 0 0;
+}
+.reveal dl > div:nth-child(2) {
+  transition-delay: 0.08s;
+}
+.reveal dl > div:nth-child(3) {
+  transition-delay: 0.16s;
+}
+.reveal dl > div:nth-child(4) {
+  transition-delay: 0.24s;
+}
+.sample {
+  fill: var(--sun);
+  stroke: white;
+  stroke-width: 2;
+  opacity: 0;
+}
+.moving .sample {
+  animation: sample 8s linear infinite;
+}
+.moving .sample:nth-of-type(odd) {
+  animation-duration: 13s;
+}
+@keyframes sample {
+  0% {
+    offset-distance: 0%;
+    opacity: 0;
+  }
+  4%,
+  92% {
+    opacity: 1;
+  }
+  100% {
+    offset-distance: 100%;
+    opacity: 0;
+  }
+}
+.hero::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  opacity: 0.07;
+  mix-blend-mode: multiply;
+  mask-image: linear-gradient(black 55%, transparent 80%);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence baseFrequency='.85' numOctaves='2'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+.matrix > * {
+  animation: cell 0.5s both cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+.matrix > :nth-child(4n + 2) {
+  animation-delay: 0.05s;
+}
+.matrix > :nth-child(4n + 3) {
+  animation-delay: 0.1s;
+}
+.matrix > :nth-child(4n) {
+  animation-delay: 0.15s;
+}
+@keyframes cell {
+  from {
+    opacity: 0;
+    scale: 0.94;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .reveal > *,
+  .reveal dl > div {
+    opacity: 1;
+    translate: none;
+  }
+  .sample {
+    display: none;
+  }
 }
