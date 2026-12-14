@@ -101,6 +101,14 @@ This generates `artifacts/demo/study.json` and `artifacts/demo/index.html`, then
 
 For a longer presentation, use the [video walkthrough](docs/video-notes.md). For a smaller experiment, run `.venv/Scripts/python -m vitalshift.cli --out results.json` with the same environment.
 
+## Look and Motion
+
+The homepage hero is a layered valley with a live vital-sign trace. Sampling dots travel the trace at two cadences, echoing dense and sparse observation schedules. Headline results sit in glass-like cards that reveal on scroll with a staggered entrance and count up to their real values, the hero carries a light grain texture, and matrix cells ease in when a study loads. All motion is CSS, SVG and the existing `motion` package, and it stops under `prefers-reduced-motion`.
+
+| Homepage | Headline results |
+|---|---|
+| ![VitalShift homepage hero with layered hills and a vital-sign trace](docs/images/home-light.png) | ![VitalShift headline result cards above the cross-site matrix example](docs/images/home-metrics.png) |
+
 ## Verification
 
 After installing the development requirements, run from the repository root (the first command uses Bash):
