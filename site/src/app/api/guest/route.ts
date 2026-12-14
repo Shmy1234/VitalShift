@@ -7,7 +7,13 @@ export async function POST(req: Request) {
   const destination = /^\/app(\/[a-z-]+\/\d+(\?[a-z0-9=&]+)?)?$/.test(next) ? next : "/app";
   const headers = new Headers({ location: destination });
   if (!(await current())?.guest) {
-    const response = await auth().api.signInEmail({ body: credentials(), asResponse: true });
+    const body = credentials();
+    let response = await auth().api.signInEmail({ body, asResponse: true });
+    if (!response.ok)
+      response = await auth().api.signUpEmail({
+        body: { ...body, name: "Guest" },
+        asResponse: true,
+      });
     for (const cookie of response.headers.getSetCookie()) headers.append("set-cookie", cookie);
   }
   return new Response(null, { status: 303, headers });
