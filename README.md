@@ -9,6 +9,12 @@ VitalShift makes observation-policy shift visible: a seeded synthetic study, pai
 
 ![VitalShift cross-site matrix with Site B to Site C intervals open beside the transfer findings](site/docs/screenshots/matrix-desktop-dark.png)
 
+## In short
+
+*Machine learning research on clinical data.* I built VitalShift to study how differences in clinical measurement schedules affect machine learning predictions. I simulated hospital data with eight hundred training patients per site and compared training methods across ten matched runs. At one site, randomizing the measurement schedule reduced the average cross-site performance drop by about three point seven points on a prediction-quality metric, although the estimate was uncertain and based on synthetic patients.
+
+**Walkthrough video:** [watch the 2-minute captioned demo](docs/media/walkthrough.mp4). It has no voiceover; captions are burned in, and an [SRT copy](docs/media/walkthrough.srt) is alongside.
+
 ## Headline Performance & Verification Metrics
 
 **All model results are `simulated`: synthetic patients, research use only, no clinical evidence.** The default study uses seeds **1234–1243**, 800 patients at each training site (patient-level train/holdout split), 400 patients per external test site, and logistic regression. Values below are means with bootstrap **95% confidence intervals**, rounded to three decimals.
