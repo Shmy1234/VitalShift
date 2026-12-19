@@ -1,79 +1,107 @@
 1
-00:00:00,000 --> 00:00:08,000
-I built VitalShift to study how clinical
-measurement schedules affect ML predictions.
+00:00:00,000 --> 00:00:04,880
+You can change what you see
+just by changing when you look.
 
 2
-00:00:08,000 --> 00:00:16,000
-The time between measurements
-can carry information of its own.
+00:00:04,880 --> 00:00:08,880
+These two rows show the same simulated patient.
 
 3
-00:00:16,000 --> 00:00:24,000
-Here’s synthetic patient 1. Each dot marks
-a measurement of the same underlying signal.
+00:00:08,880 --> 00:00:15,160
+The underlying signal is identical.
+The dots are the readings each site takes.
 
 4
-00:00:24,000 --> 00:00:32,000
-Same patient, same time axis. Watch the dense
-cluster of measurements in escalation.
+00:00:15,160 --> 00:00:19,880
+One site checks more often when things start to look bad.
 
 5
-00:00:32,000 --> 00:00:40,000
-The sparse schedule collected 12 measurements
-over the same period, compared with 21.
+00:00:19,880 --> 00:00:25,400
+A prediction model could learn
+that a flurry of tests means trouble.
 
 6
-00:00:40,000 --> 00:00:48,000
-A burst of extra checks can hint at worry
-before the model reads a single value.
+00:00:25,400 --> 00:00:30,640
+I built VitalShift to see what
+happens when that clue goes away.
 
 7
-00:00:48,000 --> 00:00:56,000
-One underlying patient curve stays
-fixed while sampling rows change.
+00:00:30,640 --> 00:00:35,720
+I'll replay a synthetic case and let the observations come in.
 
 8
-00:00:56,000 --> 00:01:04,000
-The simulator separates physiology from
-measurement decisions, so timing can vary alone.
+00:00:35,720 --> 00:00:38,760
+Watch where the readings bunch up.
 
 9
-00:01:04,000 --> 00:01:12,000
-This line computes each run's average
-performance drop from home site to other sites.
+00:00:38,760 --> 00:00:44,960
+At a hospital with a different routine,
+those gaps could mean something else.
 
 10
-00:01:12,000 --> 00:01:20,000
-Both training methods are paired on the same
-10 runs, so the comparison stays fair.
+00:00:44,960 --> 00:00:50,200
+I can change the schedule and leave
+the simulated illness alone.
 
 11
-00:01:20,000 --> 00:01:28,000
-Now the study matrix: 800 training
-patients per site, trained at B, tested at C.
+00:00:50,200 --> 00:00:56,240
+I trained at one site, then tested
+the same model at home and away.
 
 12
-00:01:28,000 --> 00:01:36,000
-That cell scores only a little above
-chance, which is 0.5 on this metric.
+00:00:56,240 --> 00:01:02,520
+This grid shows how well it ranked
+higher-risk patients above lower-risk ones.
 
 13
-00:01:36,000 --> 00:01:44,000
-I simulated 800 training patients per site
-and compared methods over 10 matched runs.
+00:01:02,520 --> 00:01:06,880
+Half a point is what I'd expect from random guesses.
 
 14
-00:01:44,000 --> 00:01:52,000
-At site B, randomizing schedules cut
-the average cross-site drop by about 3.7 points.
+00:01:06,880 --> 00:01:12,400
+Going from B to C brought that
+score pretty close to chance.
 
 15
-00:01:52,000 --> 00:02:00,000
-On the AUROC metric that is 0.037, with
-an uncertainty interval of 0.003 to 0.072.
+00:01:12,400 --> 00:01:18,120
+For the bigger picture, I measured
+the drop to each other site.
 
 16
-00:02:00,000 --> 00:02:08,000
-The interval is wide, and every patient was simulated.
-Real clinical data could behave differently.
+00:01:18,120 --> 00:01:23,200
+Then I averaged those drops for a given training site.
+
+17
+00:01:23,200 --> 00:01:28,160
+I tried mixing up the measurement
+schedules during training.
+
+18
+00:01:28,160 --> 00:01:34,000
+I used 800 synthetic training patients
+per site and paired runs by seed.
+
+19
+00:01:34,000 --> 00:01:40,240
+The model trained at B lost less
+on average with randomized schedules.
+
+20
+00:01:40,240 --> 00:01:45,320
+From the unrounded pairs,
+I estimated an improvement of 0.037.
+
+21
+00:01:45,320 --> 00:01:49,400
+That range leaves room for a very small benefit.
+
+22
+00:01:49,400 --> 00:01:54,880
+I'd need real data to say whether
+this helps at an actual hospital.
+
+23
+00:01:54,880 --> 00:01:59,960
+For now, I can test how much
+the timing matters all by itself.
