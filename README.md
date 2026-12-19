@@ -13,7 +13,7 @@ VitalShift makes observation-policy shift visible: a seeded synthetic study, pai
 
 *Machine learning research on clinical data.* I built VitalShift to study how differences in clinical measurement schedules affect machine learning predictions. I simulated hospital data with eight hundred training patients per site and compared training methods across ten matched runs. At one site, randomizing the measurement schedule reduced the average cross-site performance drop by about three point seven points on a prediction-quality metric, although the estimate was uncertain and based on synthetic patients.
 
-**Walkthrough video:** [watch the 2-minute captioned demo](docs/media/walkthrough.mp4). It has no voiceover; captions are burned in, and an [SRT copy](docs/media/walkthrough.srt) is alongside.
+**Walkthrough video:** [watch the two-minute demo](docs/media/walkthrough.mp4). It walks through the real app, the key code and the measured results, with music, sound effects and burned-in captions. An [SRT copy](docs/media/walkthrough.srt) and the [image credits](docs/media/walkthrough-credits.md) are alongside.
 
 ## Headline Performance & Verification Metrics
 
