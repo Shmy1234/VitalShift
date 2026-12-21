@@ -1,13 +1,15 @@
 # VitalShift progress
 
-## Current state, 13 December 2026
+## 21 December 2026
 
-- Built the Next.js 16 research site in `site/` on branch `redesign/site` with Postgres + Drizzle, Better Auth (email/password and read-only guest demo), per-user library with folders/search/starring, and cited AI explanations for synthetic matrix cells.
-- Precomputed three synthetic studies (`400`, `800`, `1200` patients per training site) from the Python engine and wired Study matrix, Explore trajectories, Intervals, and Methods to shared URL state.
-- Local gate is green: lint, typecheck, unit tests (8/8), Playwright E2E + axe (3/3 across public and app routes, light/dark, desktop/phone), Lighthouse home (100 performance, 100 accessibility), and legacy `./verify --fast`.
-- Screenshots for both themes on desktop and phone are saved in `site/docs/screenshots/`.
-- Older session notes were removed to keep this file short. Read them with `git log -p -- PROGRESS.md`.
+Issue #16 adds a [synthetic panel study](docs/panel-study.md) alongside the
+existing site and ten-seed dashboard. Protocol c5a227e preceded scoring.
+Twenty paired seeds showed a smaller AUROC gap driven by in-site deterioration.
+External AUROC change was -0.00131 with a 95% interval spanning zero.
+External ECE improved and in-site ECE worsened.
 
-## Next
-
-- Owner review of the draft PR (`redesign/site`), `protected-change` label for `.github/workflows/site.yml`, and Neon/OpenAI secrets at deploy time.
+Local replay matched byte for byte. The fast gate passed with 141 Python
+tests, including six focused regression tests. No restricted data, new
+dependencies, service calls for scoring or site changes. Hospital validation
+remains unperformed and requires independent approvals. Earlier site and
+walkthrough work remains available in Git history.
