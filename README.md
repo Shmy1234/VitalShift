@@ -5,13 +5,15 @@ Start with the [VitalShift site](site/README.md) for the guest demo, saved studi
 **Does an early-warning model learn patient risk, or a hospital's measurement habits?**
 VitalShift makes observation-policy shift visible: a seeded synthetic study, paired mitigation estimates, and an interactive research lab in one reproducible pipeline.
 
-`Python 3.11+` · `NumPy` · `scikit-learn` · `Next.js 16 / TypeScript / Postgres` · `76 Python + 21 Node tests`
+`Python 3.11+` · `NumPy` · `scikit-learn` · `Next.js 16 / TypeScript / Postgres` · `141 Python + 21 Node tests`
 
 ![VitalShift cross-site matrix with Site B to Site C intervals open beside the transfer findings](site/docs/screenshots/matrix-desktop-dark.png)
 
 ## In short
 
-*Machine learning research on clinical data.* I built VitalShift to study how differences in clinical measurement schedules affect machine learning predictions. I simulated hospital data with eight hundred training patients per site and compared training methods across ten matched runs. At one site, randomizing the measurement schedule reduced the average cross-site performance drop by about three point seven points on a prediction-quality metric, although the estimate was uncertain and based on synthetic patients.
+VitalShift uses simulated patients to study how measurement schedules affect prediction. The original ten-seed study below compares three simulated sites.
+
+In a [separate 20-seed experiment](docs/panel-study.md), the model faced a new schedule that measured all signals together every six hours. Randomizing training schedules narrowed the AUROC gap mainly because in-site AUROC fell by 0.01470. Held-out AUROC changed by -0.00131 (95% interval -0.00423 to +0.00141). Calibration improved externally and worsened in-site. Neither study used patient records.
 
 **Walkthrough video:** [watch the two-minute demo](docs/media/walkthrough.mp4). It walks through the real app, the key code and the measured results, with music, sound effects and burned-in captions. An [SRT copy](docs/media/walkthrough.srt) and the [image credits](docs/media/walkthrough-credits.md) are alongside.
 
@@ -39,12 +41,12 @@ ECE is expected calibration error; its rise is mean external ECE minus in-site E
 
 | Verification / runtime evidence | Provenance | Reproduction / evidence |
 |---|---|---|
-| 76 Python tests passing; formatting, lint and types passing | `measured` locally | `bash ./verify --fast` |
+| 141 Python tests passing; formatting, lint and types passing | `measured` locally | `bash ./verify --fast` |
 | 21 dashboard tests passing | `measured` locally | `node --test tests/dashboard.test.mjs` |
 | Full default study around 6 seconds on a laptop | `measured` historical observation; hardware-dependent | `Measure-Command { .venv/Scripts/python -m vitalshift.demo --trials 10 --patients 800 }` after setup below |
 | 0 axe-core violations; 0 horizontal overflow at 1440px desktop and 375px mobile, both themes of the previous design | `measured` prior browser QA; automated checks do not establish full accessibility | Prior dashboard QA; regenerate with the demo command below, then repeat axe-core, keyboard and overflow checks at both viewport sizes |
 
-Reproduce every simulated result with the **exact seeded command sequence** in the demo section. The complete cross-site matrix, ROC and reliability curves, and intervals are written to `artifacts/demo/study.json`; aggregation lives in [study.py](src/vitalshift/study.py). Runtime and browser QA history are documented in [walkthrough notes](docs/video-notes.md) and [PROGRESS.md](PROGRESS.md).
+Reproduce the original matrix with the **exact seeded command sequence** in the demo section. The complete cross-site matrix, ROC and reliability curves, and intervals are written to `artifacts/demo/study.json`; aggregation lives in [study.py](src/vitalshift/study.py). Runtime and browser QA history are documented in [walkthrough notes](docs/video-notes.md) and [PROGRESS.md](PROGRESS.md).
 
 ## Key Engineering & Research Highlights
 
