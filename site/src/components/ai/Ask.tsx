@@ -51,11 +51,13 @@ export function Ask({ site, runs }: { site: string; runs: { id: string }[] }) {
   const [run, setRun] = useState(params.get("run") || path.match(/\/(\d+)$/)?.[1] || "800");
   const [s, set] = useState(selection(Object.fromEntries(params)));
   const [result, show] = useState("");
+  const [invalid, setInvalid] = useState(false);
   const [busy, wait] = useState(false);
   const [citation, cite] = useState("");
   const [attempt, setAttempt] = useState(0);
   async function submit(form: FormData) {
     wait(true);
+    setInvalid(false);
     show("");
     cite("/app/intervals/" + run + "?" + query(s));
     try {
@@ -69,6 +71,7 @@ export function Ask({ site, runs }: { site: string; runs: { id: string }[] }) {
           token: form.get("cf-turnstile-response") ?? "",
         }),
       });
+      setInvalid(res.status === 400);
       const reader = res.body?.pipeThrough(new TextDecoderStream()).getReader();
       if (reader)
         while (true) {
@@ -130,6 +133,14 @@ export function Ask({ site, runs }: { site: string; runs: { id: string }[] }) {
       <textarea
         name="question"
         aria-label="Question"
+        aria-invalid={invalid}
+        readOnly={busy}
+        onChange={(event) => {
+          if (invalid && event.target.value.trim()) {
+            setInvalid(false);
+            show("");
+          }
+        }}
         maxLength={700}
         required
         defaultValue="How uncertain is this estimate?"

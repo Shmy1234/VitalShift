@@ -1,23 +1,25 @@
-# VitalShift | Same physiology. Different observations.
+# VitalShift | What happens when the measurement schedule changes?
 
-Start with the [VitalShift site](site/README.md) for the guest demo, saved studies, synthetic matrix, trajectories and cited interval explanations. The original offline report remains a reproducible Python export.
+**Held-out AUROC fell from 0.58720 to 0.58589 with randomized training.**
+In the [20-seed simulation](docs/panel-study.md), the paired change was -0.00131
+(95% bootstrap interval -0.00423 to +0.00141). There was no clear gain in
+discrimination on the unseen six-hour schedule. The gap narrowed mainly because
+**in-site AUROC fell from 0.67462 to 0.65992**. External calibration error
+improved (0.02660 to 0.02228) while in-site error worsened (0.01436 to 0.01915).
 
-**Does an early-warning model learn patient risk, or a hospital's measurement habits?**
-VitalShift makes observation-policy shift visible: a seeded synthetic study, paired mitigation estimates, and an interactive research lab in one reproducible pipeline.
+Synthetic methods demo only. Neither experiment uses clinical records or establishes clinical validity.
 
-`Python 3.11+` · `NumPy` · `scikit-learn` · `Next.js 16 / TypeScript / Postgres` · `141 Python + 21 Node tests`
+- **Replay the same simulated trajectory** under different schedules to see how observation frequency changes the features available at prediction time.
+- **Check what a smaller gap means** against absolute scores and a repeated-sampling control in the [frozen panel protocol](docs/panel-protocol.md) and [per-seed results](docs/panel-results.json).
+- **Inspect the separate ten-seed matrix** in the [offline report](#run-the-offline-report) or [local guest site](#run-the-local-guest-site). Both show the original three policies. The panel study is published separately.
 
-![VitalShift cross-site matrix with Site B to Site C intervals open beside the transfer findings](site/docs/screenshots/matrix-desktop-dark.png)
+[Contributor checks](#verification) · [Limitations](#honest-scope--limitations) · [Site guide](site/README.md)
 
-## In short
-
-VitalShift uses simulated patients to study how measurement schedules affect prediction. The original ten-seed study below compares three simulated sites.
-
-In a [separate 20-seed experiment](docs/panel-study.md), the model faced a new schedule that measured all signals together every six hours. Randomizing training schedules narrowed the AUROC gap mainly because in-site AUROC fell by 0.01470. Held-out AUROC changed by -0.00131 (95% interval -0.00423 to +0.00141). Calibration improved externally and worsened in-site. Neither study used patient records.
+![VitalShift matrix with Site B to Site C intervals open](site/docs/screenshots/matrix-desktop-dark.png)
 
 **Walkthrough video:** [watch the two-minute demo](docs/media/walkthrough.mp4). It walks through the real app, the key code and the measured results, with music, sound effects and burned-in captions. An [SRT copy](docs/media/walkthrough.srt) and the [image credits](docs/media/walkthrough-credits.md) are alongside.
 
-## Headline Performance & Verification Metrics
+## Ten-seed matrix results
 
 **All model results are `simulated`: synthetic patients, research use only, no clinical evidence.** The default study uses seeds **1234–1243**, 800 patients at each training site (patient-level train/holdout split), 400 patients per external test site, and logistic regression. Values below are means with bootstrap **95% confidence intervals**, rounded to three decimals.
 
@@ -37,24 +39,20 @@ AUROC drop = in-site AUROC minus mean external-site AUROC. Positive means worse 
 
 ECE is expected calibration error; its rise is mean external ECE minus in-site ECE. A positive paired reduction means randomization reduced that rise.
 
-**Read the caveats with the headline.** Site B has the largest standard AUROC drop and a paired mitigation interval above zero. Site A's AUROC interval includes zero. Site C starts with weak in-site discrimination: its negative drop means denser external sites are easier, rather than establishing robust generalization. Absolute in-site AUROC is only **0.584–0.678**.
+**Read the caveats with the headline.** Site B has the largest standard AUROC drop and a paired mitigation interval above zero. Site A's paired AUROC drop reduction interval includes zero. Site C starts with weak in-site discrimination: its negative drop means denser external sites are easier, rather than establishing robust generalization. Absolute in-site AUROC is only **0.584–0.678**.
 
-| Verification / runtime evidence | Provenance | Reproduction / evidence |
-|---|---|---|
-| 141 Python tests passing; formatting, lint and types passing | `measured` locally | `bash ./verify --fast` |
-| 21 dashboard tests passing | `measured` locally | `node --test tests/dashboard.test.mjs` |
-| Full default study around 6 seconds on a laptop | `measured` historical observation; hardware-dependent | `Measure-Command { .venv/Scripts/python -m vitalshift.demo --trials 10 --patients 800 }` after setup below |
-| 0 axe-core violations; 0 horizontal overflow at 1440px desktop and 375px mobile, both themes of the previous design | `measured` prior browser QA; automated checks do not establish full accessibility | Prior dashboard QA; regenerate with the demo command below, then repeat axe-core, keyboard and overflow checks at both viewport sizes |
+## How this differs from prior work
 
-Reproduce the original matrix with the **exact seeded command sequence** in the demo section. The complete cross-site matrix, ROC and reliability curves, and intervals are written to `artifacts/demo/study.json`; aggregation lives in [study.py](src/vitalshift/study.py). Runtime and browser QA history are documented in [walkthrough notes](docs/video-notes.md) and [PROGRESS.md](PROGRESS.md).
+[Che et al., GRU-D](https://www.nature.com/articles/s41598-018-24271-9)
+use masks, elapsed time and learned decay in a recurrent model. VitalShift
+uses logistic regression with last values, masks, elapsed time and counts.
+That simpler model makes schedule changes easier to isolate but cannot learn
+the same temporal dynamics.
 
-## Key Engineering & Research Highlights
-
-- **Separate physiology from the observation process.** Hidden severity, three physiological signals and deterioration onset are generated independently of site policy. Base sampling rates and severity-dependent escalation then determine what a model can observe.
-- **Make the intervention inspectable.** Policy-randomized training re-observes the same training patients under four sampled policies. The explorer compares schedules on the same trajectory and random variates, so the mechanism is visible hour by hour.
-- **Prevent patient and temporal leakage.** Patient-level splits keep identities apart. Last value, measured flag, time since measurement and measurement count use observations only up to each prediction time; the target is onset within the next six hours.
-- **Evaluate transfer and uncertainty together.** Every training site is tested against every test site for both methods over ten seeds. Paired effects, bootstrap intervals, ROC curves and calibration bins preserve the uncertainty behind the headline.
-- **Connect research code to a usable artifact.** A single command emits labelled JSON and a self-contained dashboard in one fixed clinical palette, shareable hash state, matrix curve inspection, keyboard controls, mobile cards and reduced-motion-aware replay.
+[Van de Water et al., YAIB](https://arxiv.org/abs/2306.05109) provide a
+multi-center ICU benchmarking framework. Here a shared simulator lets us
+reobserve identical latent trajectories under different policies. It cannot
+establish performance across real institutions.
 
 ## System Architecture
 
@@ -80,21 +78,61 @@ flowchart LR
 
 Randomness flows through seeded NumPy generators; core modules do not read the clock. See the [architecture](docs/architecture.md) and [draft specification](docs/spec.md) for boundaries and study definitions.
 
-## 60-Second Interactive Demo
+## Run the offline report
 
-From the repository root in **PowerShell**, with Python 3.11+:
+From the repository root in PowerShell with Python 3.11+, install a fresh copy
+outside the checkout. The commands use the installed console script and leave
+the working directory in the temporary folder.
 
 ```powershell
-python -m venv .venv
-.venv/Scripts/python -m pip install -r requirements-dev.txt
-$env:PYTHONPATH = "src"
+$repo = $PWD.Path
+$work = New-Item -ItemType Directory (Join-Path $env:TEMP ([guid]::NewGuid().ToString()))
+Set-Location $work.FullName
+python -m venv env
+.\env\Scripts\python -m pip install $repo
 $env:APP_ENV = "development"
 $env:LOG_LEVEL = "info"
 $env:RANDOM_SEED = "1234"
-.venv/Scripts/python -m vitalshift.demo --trials 10 --patients 800 --open
+.\env\Scripts\vitalshift-demo --trials 10 --patients 800 --open
 ```
 
-This generates `artifacts/demo/study.json` and `artifacts/demo/index.html`, then opens the dashboard. The HTML runs offline after generation.
+The export writes `artifacts/demo/index.html` and `artifacts/demo/study.json` under the temporary folder. Open B to C in the matrix. Standard AUROC is **0.546** (0.529 to 0.563).
+Switch to ECE. Randomized ECE is **0.029** (0.020 to 0.036).
+These are single cells. The paired reduction of **0.037** in B's AUROC drop
+combines both external sites. To reproduce the separate 20-seed result,
+follow the [panel replay instructions](docs/panel-study.md).
+
+## Run the local guest site
+
+Use Node 22.13+, npm and a running local PostgreSQL server. From the repository
+root in a new PowerShell session, use a fresh disposable database. This example
+assumes the local postgres role can create databases and connect on the default
+port without a password. If local authentication requires a password, supply
+your own local connection URL in the process environment.
+Keep the same generated secret through seeding, build and start. Leave optional
+provider keys unset and use a checkout without a site environment file.
+
+```powershell
+Set-Location site
+npm ci
+createdb -h 127.0.0.1 -U postgres vitalshift_demo
+$env:DATABASE_URL = "postgres://postgres@127.0.0.1:5432/vitalshift_demo"
+$env:BETTER_AUTH_URL = "http://localhost:3287"
+$env:BETTER_AUTH_SECRET = node -p "require('crypto').randomBytes(32).toString('hex')"
+npm run migrate
+npm run seed
+npm run build
+npm start -- -p 3287
+```
+
+Open [localhost](http://localhost:3287), choose **Open in demo**, then
+**Randomized** and **ECE**. Choose **Ask about this cell**. Submit three
+spaces to see the validation error, enter a valid question, then follow **Source** to recover B to C
+with the same method, metric and interval. No provider key or personal account
+is needed. The site serves [precomputed runs](site/data/runs) with extra
+replay masks from [grid.py](site/scripts/grid.py).
+
+### Offline walkthrough
 
 | Time | Try this | What to notice |
 |---|---|---|
@@ -107,8 +145,6 @@ This generates `artifacts/demo/study.json` and `artifacts/demo/index.html`, then
 |---|---|
 | ![VitalShift study view: train by test site matrix and transfer findings](docs/images/dashboard-light.png) | ![VitalShift mobile layout with the cross-site matrix first](docs/images/dashboard-mobile.png) |
 
-For a longer presentation, use the [video walkthrough](docs/video-notes.md). For a smaller experiment, run `.venv/Scripts/python -m vitalshift.cli --out results.json` with the same environment.
-
 ## Look and Motion
 
 The homepage hero is a layered valley with a live vital-sign trace. Sampling dots travel the trace at two cadences, echoing dense and sparse observation schedules. Headline results sit in glass-like cards that reveal on scroll with a staggered entrance and count up to their real values, the hero carries a light grain texture, and matrix cells ease in when a study loads. All motion is CSS, SVG and the existing `motion` package, and it stops under `prefers-reduced-motion`.
@@ -119,25 +155,37 @@ The homepage hero is a layered valley with a live vital-sign trace. Sampling dot
 
 ## Verification
 
-After installing the development requirements, run from the repository root (the first command uses Bash):
+From the repository root with Python 3.11+, Node and Git Bash, run
 
-```sh
-bash ./verify --fast
+```bash
+python -m venv .venv
+source .venv/Scripts/activate
+python -m pip install -r requirements-dev.txt
+./verify --fast
 node --test tests/dashboard.test.mjs
+./verify --full
 ```
 
-Standalone documentation checks in PowerShell:
+On Linux use `source .venv/bin/activate`. Full verification also checks the
+diff and commits against main. The Node and site checks run separately.
+In the site PowerShell session above, stop the server first. With installed
+Chrome and the same database, build and environment, run
 
 ```powershell
-.venv/Scripts/python scripts/guard.py docs
-.venv/Scripts/python scripts/guard.py hygiene
+npm run format:check
+npm run lint
+npm run typecheck
+npm test
+npm run e2e -- tests/recovery.spec.ts
 ```
 
-The fast verifier checks documentation, repository hygiene, Ruff formatting/lint, strict mypy and Python tests. Run the Node suite explicitly: it is separate from the Python verification path. Browser QA recorded in [PROGRESS.md](PROGRESS.md) covers replay, navigation state, curve inspection and forced-colors behavior; full manual screen-reader verification remains outstanding.
+The [guest regression](site/tests/recovery.spec.ts) starts its own server.
+It checks the homepage, matrix and cited interval against the ten-seed study
+and exercises the local API without spending question quota.
 
 ## Honest Scope & Limitations
 
-- **Synthetic research only.** Three hand-picked policies and simplified physiology isolate an observation-process mechanism inside the simulator. They establish no clinical validity or causal conclusion about real hospitals.
+- **Synthetic research only.** Three matrix policies, one held-out panel schedule and simplified physiology isolate an observation-process mechanism inside the simulator. They establish no clinical validity or causal conclusion about real hospitals.
 - **A deliberately small baseline.** Logistic regression and one mitigation are implemented. LightGBM, GRU with missingness masks, abstention and coverage-risk analysis remain unbuilt.
-- **Uneven mitigation evidence.** Site A's AUROC benefit is inconclusive; Site C's negative drop reflects weak sparse-site signal. Ten seeds and these fixtures do not justify broad robustness claims.
+- **Uneven mitigation evidence.** Site A's paired AUROC interval includes zero; Site C's negative drop reflects weak sparse-site signal. Ten seeds and these fixtures do not justify broad robustness claims.
 - **Verification has boundaries.** The spec remains a draft awaiting owner approval, owner-authored acceptance tests are absent, and automated accessibility checks do not replace assistive-technology testing.
